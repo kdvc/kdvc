@@ -21,7 +21,9 @@ describe('CoursesController (e2e) - Batch Add Students', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ transform: true, whitelist: true }),
+    );
     app.useGlobalFilters(new PrismaExceptionFilter());
 
     prisma = app.get<PrismaService>(PrismaService);

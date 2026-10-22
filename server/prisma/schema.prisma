@@ -13,20 +13,20 @@ enum Role {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      Role
-  enrollmentId String?
-  displayName String?
+  id             String  @id @default(uuid())
+  name           String
+  email          String  @unique
+  password       String
+  role           Role
+  enrollmentId   String?
+  displayName    String?
   profilePicture String? @db.Text
 
-
   // Relations
-  coursesTeached Course[]        @relation("TeacherCourses")
-  coursesStudied StudentCourse[]
-  attendances    Attendance[]
+  coursesTeached   Course[]          @relation("TeacherCourses")
+  coursesStudied   StudentCourse[]
+  attendances      Attendance[]
+  attendanceBlocks AttendanceBlock[]
 
   @@unique([id, role])
 }
@@ -36,19 +36,20 @@ model Course {
   name        String
   description String?
   picture     String? @db.Text
+  joinCode    String? @unique
 
   teacherId   String
-  teacherRole Role    @default(TEACHER)
-  teacher     User    @relation("TeacherCourses", fields: [teacherId, teacherRole], references: [id, role])
+  teacherRole Role   @default(TEACHER)
+  teacher     User   @relation("TeacherCourses", fields: [teacherId, teacherRole], references: [id, role])
 
-  students StudentCourse[]
-  classes  Class[]
+  students  StudentCourse[]
+  classes   Class[]
   schedules CourseSchedule[]
 }
 
 model CourseSchedule {
   id        String @id @default(uuid())
-  dayOfWeek Int    // 0=Sun, 1=Mon, ..., 6=Sat
+  dayOfWeek Int // 0=Sun, 1=Mon, ..., 6=Sat
   startTime String // "08:00"
   endTime   String // "10:00"
 
@@ -74,10 +75,16 @@ model Class {
   topic String
   date  DateTime
 
+  // BLE beacon (protocol v2). The secret never leaves the server except to the course teacher.
+  beaconId            Int?      @unique
+  beaconSecret        Bytes?
+  attendanceOpenUntil DateTime?
+
   courseId String
   course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-  attendances Attendance[]
+  attendances      Attendance[]
+  attendanceBlocks AttendanceBlock[]
 }
 
 model Attendance {
@@ -92,4 +99,17 @@ model Attendance {
   createdAt DateTime @default(now())
 
   @@unique([classId, studentId])
+}
+
+/// Student whose attendance the teacher removed and who may not register it again in this class.
+model AttendanceBlock {
+  classId String
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  studentId String
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@id([classId, studentId])
 }

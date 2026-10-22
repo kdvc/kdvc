@@ -200,6 +200,17 @@ describe('UsersService', () => {
       );
     });
 
+    it('should return TEACHER for emails in TEACHER_EMAILS', () => {
+      process.env.TEACHER_EMAILS = 'other@x.com, Prof.Test@gmail.com';
+      try {
+        expect(service.validateEmailAndGetRole('prof.test@gmail.com')).toBe(
+          Role.TEACHER,
+        );
+      } finally {
+        delete process.env.TEACHER_EMAILS;
+      }
+    });
+
     it('should return STUDENT for @ccc.ufcg.edu.br', () => {
       expect(service.validateEmailAndGetRole('student@ccc.ufcg.edu.br')).toBe(
         Role.STUDENT,

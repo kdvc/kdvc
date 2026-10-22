@@ -79,9 +79,13 @@ export class UsersService {
       }
     }
 
+    const cleaned = Object.fromEntries(
+      Object.entries(data).filter(([, value]) => value != null),
+    ) as UpdateUserDto;
+
     return this.prisma.user.update({
       where: { id },
-      data,
+      data: cleaned,
     });
   }
 
@@ -114,6 +118,15 @@ export class UsersService {
   }
 
   validateEmailAndGetRole(email: string): Role {
+    // Explicit teacher allowlist (comma-separated), e.g. for test accounts outside UFCG
+    const teacherEmails = (process.env.TEACHER_EMAILS ?? '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    if (teacherEmails.includes(email.toLowerCase())) {
+      return Role.TEACHER;
+    }
+
     if (!email.endsWith('ufcg.edu.br')) {
       throw new ForbiddenException('Only @ufcg.edu.br emails are allowed');
     }

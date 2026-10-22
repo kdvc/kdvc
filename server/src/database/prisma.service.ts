@@ -6,7 +6,8 @@ import { Pool } from 'pg';
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy {
+  implements OnModuleInit, OnModuleDestroy
+{
   constructor() {
     const pool = new Pool({
       user: process.env.DB_USER || 'kdvc',
@@ -16,7 +17,8 @@ export class PrismaService
       database: process.env.DB_NAME || 'kdvc',
     });
     const adapter = new PrismaPg(pool);
-    super({ adapter });
+    // The beacon secret is only ever selected explicitly (via select).
+    super({ adapter, omit: { class: { beaconSecret: true } } });
   }
 
   async onModuleInit() {

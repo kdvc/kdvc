@@ -13,12 +13,31 @@ import {
 } from '../dto/courses.dto';
 import { User } from '../../prisma/generated/prisma/client';
 
+const JOIN_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+const USER_PUBLIC_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  enrollmentId: true,
+  displayName: true,
+} as const;
+
+function generateJoinCode(): string {
+  let code = '';
+  for (let i = 0; i < 7; i++) {
+    code += JOIN_CODE_ALPHABET[Math.floor(Math.random() * JOIN_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
 @Injectable()
 export class CoursesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
-  ) { }
+  ) {}
 
   async create(courseData: CreateCourseDto, teacherId: string) {
     await this.usersService.findTeacher(teacherId);
@@ -29,18 +48,19 @@ export class CoursesService {
       data: {
         ...rest,
         teacherId,
+        joinCode: await this.uniqueJoinCode(),
         schedules: schedules
           ? {
-            create: schedules.map((s) => ({
-              dayOfWeek: s.dayOfWeek,
-              startTime: s.startTime,
-              endTime: s.endTime,
-            })),
-          }
+              create: schedules.map((s) => ({
+                dayOfWeek: s.dayOfWeek,
+                startTime: s.startTime,
+                endTime: s.endTime,
+              })),
+            }
           : undefined,
       },
       include: {
-        teacher: true,
+        teacher: { select: USER_PUBLIC_SELECT },
         students: true,
         schedules: true,
       },
@@ -65,10 +85,10 @@ export class CoursesService {
     const courses = await this.prisma.course.findMany({
       where,
       include: {
-        teacher: true,
+        teacher: { select: USER_PUBLIC_SELECT },
         students: {
           include: {
-            student: true,
+            student: { select: USER_PUBLIC_SELECT },
           },
         },
         schedules: true,
@@ -126,10 +146,10 @@ export class CoursesService {
     const course = await this.prisma.course.findUnique({
       where: { id },
       include: {
-        teacher: true,
+        teacher: { select: USER_PUBLIC_SELECT },
         students: {
           include: {
-            student: true,
+            student: { select: USER_PUBLIC_SELECT },
           },
         },
         schedules: true,
@@ -155,17 +175,23 @@ export class CoursesService {
     }
 
     if (user.role === 'STUDENT') {
-      const isEnrolled = (course as any).students.some((s: any) => s.studentId === user.id);
+      const isEnrolled = (course as any).students.some(
+        (s: any) => s.studentId === user.id,
+      );
       if (!isEnrolled) {
         throw new ForbiddenException('You are not enrolled in this course');
       }
 
-      // Fetch classes with attendance status for this student
+      // Fetch all attendance records so the student can see the roster
       const classesWithAttendance = await this.prisma.class.findMany({
         where: { courseId: id },
         include: {
           attendances: {
-            where: { studentId: user.id },
+            include: {
+              student: {
+                select: { id: true, name: true, displayName: true },
+              },
+            },
           },
         },
       });
@@ -174,7 +200,8 @@ export class CoursesService {
         ...course,
         classes: classesWithAttendance.map((c) => ({
           ...c,
-          present: c.attendances.length > 0,
+          present: c.attendances.some((a) => a.studentId === user.id),
+          presentCount: c.attendances.length,
         })),
       };
     }
@@ -193,7 +220,7 @@ export class CoursesService {
       where: { id },
       data,
       include: {
-        teacher: true,
+        teacher: { select: USER_PUBLIC_SELECT },
         students: true,
       },
     });
@@ -216,7 +243,9 @@ export class CoursesService {
     const course = await this.findById(courseId);
 
     if (course.teacherId !== teacherId) {
-      throw new ForbiddenException('You can only add students to your own courses');
+      throw new ForbiddenException(
+        'You can only add students to your own courses',
+      );
     }
 
     // Verify student exists and has STUDENT role
@@ -244,7 +273,7 @@ export class CoursesService {
         courseId,
       },
       include: {
-        student: true,
+        student: { select: USER_PUBLIC_SELECT },
         course: true,
       },
     });
@@ -255,7 +284,9 @@ export class CoursesService {
     const course = await this.findById(courseId);
 
     if (course.teacherId !== teacherId) {
-      throw new ForbiddenException('You can only remove students from your own courses');
+      throw new ForbiddenException(
+        'You can only remove students from your own courses',
+      );
     }
 
     const enrollment = await this.prisma.studentCourse.findUnique({
@@ -281,12 +312,18 @@ export class CoursesService {
     });
   }
 
-  async addStudentsByEmail(courseId: string, emails: string[], teacherId: string) {
+  async addStudentsByEmail(
+    courseId: string,
+    emails: string[],
+    teacherId: string,
+  ) {
     // Verify course exists
     const course = await this.findById(courseId);
 
     if (course.teacherId !== teacherId) {
-      throw new ForbiddenException('You can only add students to your own courses');
+      throw new ForbiddenException(
+        'You can only add students to your own courses',
+      );
     }
 
     // Validate emails and prepare user data
@@ -373,7 +410,7 @@ export class CoursesService {
         },
       },
       include: {
-        student: true,
+        student: { select: USER_PUBLIC_SELECT },
       },
     });
 
@@ -422,10 +459,74 @@ export class CoursesService {
     const students = await this.prisma.studentCourse.findMany({
       where: { courseId },
       include: {
-        student: true,
+        student: { select: USER_PUBLIC_SELECT },
       },
     });
 
     return students.map((s) => s.student);
+  }
+
+  private async uniqueJoinCode(): Promise<string> {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const code = generateJoinCode();
+      const existing = await this.prisma.course.findUnique({
+        where: { joinCode: code },
+        select: { id: true },
+      });
+      if (!existing) return code;
+    }
+    throw new BadRequestException('Could not generate a unique join code');
+  }
+
+  async joinByCode(code: string, user: User) {
+    if (user.role !== 'STUDENT') {
+      throw new ForbiddenException('Only students can join with a code');
+    }
+
+    const course = await this.prisma.course.findUnique({
+      where: { joinCode: code.toUpperCase() },
+      include: { students: true },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Invalid join code');
+    }
+
+    const alreadyEnrolled = course.students.some(
+      (s) => s.studentId === user.id,
+    );
+    if (alreadyEnrolled) {
+      throw new BadRequestException('You are already enrolled in this course');
+    }
+
+    await this.prisma.studentCourse.create({
+      data: { studentId: user.id, courseId: course.id },
+    });
+
+    return this.findOne(course.id, user);
+  }
+
+  async rotateJoinCode(courseId: string, teacherId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: { teacherId: true },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    if (course.teacherId !== teacherId) {
+      throw new ForbiddenException('You can only rotate the code of your own courses');
+    }
+
+    const joinCode = await this.uniqueJoinCode();
+    const updated = await this.prisma.course.update({
+      where: { id: courseId },
+      data: { joinCode },
+      select: { id: true, joinCode: true },
+    });
+
+    return { joinCode: updated.joinCode };
   }
 }

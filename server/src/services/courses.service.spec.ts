@@ -209,7 +209,7 @@ describe('CoursesService', () => {
         students: [{ studentId: 's1' }],
       };
       const classes = [
-        { id: 'cl1', attendances: [{ present: true }] },
+        { id: 'cl1', attendances: [{ studentId: 's1' }] },
         { id: 'cl2', attendances: [] },
       ];
 
@@ -223,7 +223,9 @@ describe('CoursesService', () => {
 
       expect(result.classes).toBeDefined();
       expect(result.classes[0].present).toBe(true);
+      expect(result.classes[0].presentCount).toBe(1);
       expect(result.classes[1].present).toBe(false);
+      expect(result.classes[1].presentCount).toBe(0);
     });
 
     it('should throw ForbiddenException for non-enrolled student', async () => {
@@ -269,9 +271,11 @@ describe('CoursesService', () => {
       ]);
       prisma.studentCourse.findMany.mockResolvedValue([]); // No existing enrollments
 
-      const result = await service.addStudentsByEmail('c1', [
-        'student@ccc.ufcg.edu.br',
-      ], 't1');
+      const result = await service.addStudentsByEmail(
+        'c1',
+        ['student@ccc.ufcg.edu.br'],
+        't1',
+      );
 
       expect(prisma.studentCourse.createMany).toHaveBeenCalled();
       expect(result.added).toContain('student@ccc.ufcg.edu.br');
@@ -291,9 +295,11 @@ describe('CoursesService', () => {
       } as any);
       prisma.studentCourse.findMany.mockResolvedValue([]); // No existing enrollments
 
-      const result = await service.addStudentsByEmail('c1', [
-        'new@ccc.ufcg.edu.br',
-      ], 't1');
+      const result = await service.addStudentsByEmail(
+        'c1',
+        ['new@ccc.ufcg.edu.br'],
+        't1',
+      );
 
       expect(prisma.user.create).toHaveBeenCalledWith({
         data: {
@@ -316,6 +322,137 @@ describe('CoursesService', () => {
       await expect(
         service.addStudentsByEmail('c1', ['invalid@gmail.com'], 't1'),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('joinByCode', () => {
+    const student = { id: 's1', role: Role.STUDENT } as UserWithRole;
+
+    it('should enroll the student and return the course', async () => {
+      prisma.course.findUnique
+        .mockResolvedValueOnce({
+          id: 'c1',
+          joinCode: 'ABC2345',
+          students: [],
+        })
+        .mockResolvedValueOnce({
+          id: 'c1',
+          joinCode: 'ABC2345',
+          students: [{ studentId: 's1' }],
+        });
+      prisma.studentCourse.create.mockResolvedValue({
+        studentId: 's1',
+        courseId: 'c1',
+      });
+      prisma.class.findMany.mockResolvedValue([]);
+
+      const result = await service.joinByCode('abc2345', student);
+
+      expect(prisma.course.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { joinCode: 'ABC2345' } }),
+      );
+      expect(prisma.studentCourse.create).toHaveBeenCalledWith({
+        data: { studentId: 's1', courseId: 'c1' },
+      });
+      expect(result.id).toBe('c1');
+    });
+
+    it('should throw NotFoundException for an invalid code', async () => {
+      prisma.course.findUnique.mockResolvedValue(null);
+
+      await expect(service.joinByCode('ZZZZZZZ', student)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.studentCourse.create).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException if already enrolled', async () => {
+      prisma.course.findUnique.mockResolvedValue({
+        id: 'c1',
+        joinCode: 'ABC2345',
+        students: [{ studentId: 's1' }],
+      });
+
+      await expect(service.joinByCode('ABC2345', student)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.studentCourse.create).not.toHaveBeenCalled();
+    });
+
+    it('should throw ForbiddenException for teachers', async () => {
+      await expect(
+        service.joinByCode('ABC2345', {
+          id: 't1',
+          role: Role.TEACHER,
+        } as UserWithRole),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.course.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('rotateJoinCode', () => {
+    it('should regenerate the code when the teacher owns the course', async () => {
+      prisma.course.findUnique
+        .mockResolvedValueOnce({ teacherId: 't1' })
+        .mockResolvedValueOnce(null);
+      prisma.course.update.mockResolvedValue({
+        id: 'c1',
+        joinCode: 'NEWCODE',
+      });
+
+      const result = await service.rotateJoinCode('c1', 't1');
+
+      expect(result.joinCode).toBe('NEWCODE');
+      expect(prisma.course.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'c1' },
+          data: expect.objectContaining({ joinCode: expect.any(String) }),
+        }),
+      );
+    });
+
+    it('should throw ForbiddenException if the teacher does not own the course', async () => {
+      prisma.course.findUnique.mockResolvedValue({ teacherId: 't1' });
+
+      await expect(service.rotateJoinCode('c1', 't2')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.course.update).not.toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException if the course does not exist', async () => {
+      prisma.course.findUnique.mockResolvedValue(null);
+
+      await expect(service.rotateJoinCode('missing', 't1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('create join code', () => {
+    it('should assign a unique join code when creating a course', async () => {
+      usersService.findTeacher.mockResolvedValue({ id: 't1' });
+      prisma.course.findUnique.mockResolvedValue(null);
+      prisma.course.create.mockImplementation(({ data }: any) =>
+        Promise.resolve({ id: 'c1', ...data }),
+      );
+
+      const result = await service.create(
+        { name: 'New Course', teacherId: 't1' } as {
+          name: string;
+          teacherId: string;
+        },
+        't1',
+      );
+
+      expect(result.joinCode).toMatch(/^[A-Z2-9]{7}$/);
+      expect(prisma.course.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            joinCode: expect.any(String),
+          }),
+        }),
+      );
     });
   });
 });

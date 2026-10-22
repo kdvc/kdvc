@@ -21,7 +21,9 @@ describe('AuthController & Authenticated Decorator (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ transform: true, whitelist: true }),
+    );
     app.useGlobalFilters(new PrismaExceptionFilter());
 
     prisma = app.get<PrismaService>(PrismaService);
@@ -72,5 +74,4 @@ describe('AuthController & Authenticated Decorator (e2e)', () => {
       expect(response.body).not.toHaveProperty('password');
     });
   });
-
 });

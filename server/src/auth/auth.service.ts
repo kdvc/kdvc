@@ -14,7 +14,7 @@ const LOCAL_ISSUER = 'kdvc';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(private readonly usersService: UsersService) {}
 
   async validateGoogleUser(details: { email: string; name: string }) {
     const user = await this.usersService.findByEmail(details.email);
@@ -124,7 +124,12 @@ export class AuthService {
       throw new UnauthorizedException('Token is not a refresh token');
     }
 
-    const user = await this.usersService.findOne(payload.sub);
+    let user;
+    try {
+      user = await this.usersService.findOne(payload.sub);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
     if (!user) {
       throw new UnauthorizedException('User not found');
     }

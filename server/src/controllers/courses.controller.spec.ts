@@ -136,7 +136,9 @@ describe('CoursesController', () => {
     it('should propagate service errors', async () => {
       const req = { user: { id: 't1' } };
       coursesService.remove.mockRejectedValue(new Error('Service Error'));
-      await expect(controller.remove('c1', req as any)).rejects.toThrow('Service Error');
+      await expect(controller.remove('c1', req as any)).rejects.toThrow(
+        'Service Error',
+      );
     });
   });
 
@@ -152,9 +154,9 @@ describe('CoursesController', () => {
       const dto = { studentId: 's1' };
       const req = { user: { id: 't1' } };
       coursesService.addStudent.mockRejectedValue(new Error('Service Error'));
-      await expect(controller.addStudent('c1', dto, req as any)).rejects.toThrow(
-        'Service Error',
-      );
+      await expect(
+        controller.addStudent('c1', dto, req as any),
+      ).rejects.toThrow('Service Error');
     });
   });
 
@@ -192,9 +194,9 @@ describe('CoursesController', () => {
       coursesService.addStudentsByEmail.mockRejectedValue(
         new Error('Service Error'),
       );
-      await expect(controller.addStudentsByEmail('c1', body, req as any)).rejects.toThrow(
-        'Service Error',
-      );
+      await expect(
+        controller.addStudentsByEmail('c1', body, req as any),
+      ).rejects.toThrow('Service Error');
     });
   });
 
@@ -202,7 +204,11 @@ describe('CoursesController', () => {
     it('should call service.removeStudent', async () => {
       const req = { user: { id: 't1' } };
       await controller.removeStudent('c1', 's1', req as any);
-      expect(coursesService.removeStudent).toHaveBeenCalledWith('c1', 's1', 't1');
+      expect(coursesService.removeStudent).toHaveBeenCalledWith(
+        'c1',
+        's1',
+        't1',
+      );
     });
 
     it('should propagate service errors', async () => {
@@ -210,23 +216,28 @@ describe('CoursesController', () => {
       coursesService.removeStudent.mockRejectedValue(
         new Error('Service Error'),
       );
-      await expect(controller.removeStudent('c1', 's1', req as any)).rejects.toThrow(
-        'Service Error',
-      );
+      await expect(
+        controller.removeStudent('c1', 's1', req as any),
+      ).rejects.toThrow('Service Error');
     });
   });
 
   describe('findClasses', () => {
     it('should call classesService.findAllByCourse', async () => {
-      await controller.findClasses('c1');
-      expect(classesService.findAllByCourse).toHaveBeenCalledWith('c1');
+      const req = { user: { id: 't1', role: 'TEACHER' } };
+      await controller.findClasses('c1', req as any);
+      expect(classesService.findAllByCourse).toHaveBeenCalledWith(
+        'c1',
+        req.user,
+      );
     });
 
     it('should propagate service errors', async () => {
+      const req = { user: { id: 't1', role: 'TEACHER' } };
       classesService.findAllByCourse.mockRejectedValue(
         new Error('Service Error'),
       );
-      await expect(controller.findClasses('c1')).rejects.toThrow(
+      await expect(controller.findClasses('c1', req as any)).rejects.toThrow(
         'Service Error',
       );
     });

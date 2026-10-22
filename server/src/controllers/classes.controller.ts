@@ -7,7 +7,10 @@ import {
   Param,
   Delete,
   Req,
+  Query,
   BadRequestException,
+  DefaultValuePipe,
+  ParseBoolPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -15,6 +18,7 @@ import {
   ApiResponse,
   ApiParam,
   ApiBody,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { ClassesService } from '../services/classes.service';
 import {
@@ -72,9 +76,30 @@ export class ClassesController {
     status: 200,
     description: 'Class found with course and attendance details',
   })
+  @ApiResponse({ status: 403, description: 'Not allowed to view this class' })
   @ApiResponse({ status: 404, description: 'Class not found' })
-  findOne(@Param('id') id: string) {
-    return this.classesService.findOne(id);
+  findOne(@Param('id') id: string, @Req() { user }: Request) {
+    return this.classesService.findOneForUser(id, user);
+  }
+
+  @Get(':id/attendance')
+  @Authenticated()
+  @ApiOperation({
+    summary: 'List present students of a class (own course only)',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Class ID',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Attendance list with student id and name',
+  })
+  @ApiResponse({ status: 403, description: 'Not allowed to view this class' })
+  @ApiResponse({ status: 404, description: 'Class not found' })
+  attendanceList(@Param('id') id: string, @Req() { user }: Request) {
+    return this.classesService.attendanceList(id, user);
   }
 
   @Patch(':id')
@@ -123,6 +148,28 @@ export class ClassesController {
     return this.classesService.remove(id);
   }
 
+  @Post(':id/session/start')
+  @Authenticated(Role.TEACHER)
+  @ApiOperation({
+    summary:
+      'Open attendance and get the beacon config (beaconId, secret, slotSeconds, serverTime)',
+  })
+  @ApiParam({ name: 'id', description: 'Class ID' })
+  @ApiResponse({ status: 201, description: 'Attendance session opened' })
+  @ApiResponse({ status: 403, description: 'Not the teacher of this course' })
+  startSession(@Param('id') id: string, @Req() { user }: Request) {
+    return this.classesService.startSession(id, user);
+  }
+
+  @Post(':id/session/stop')
+  @Authenticated(Role.TEACHER)
+  @ApiOperation({ summary: 'Close attendance for a class' })
+  @ApiParam({ name: 'id', description: 'Class ID' })
+  @ApiResponse({ status: 201, description: 'Attendance session closed' })
+  stopSession(@Param('id') id: string, @Req() { user }: Request) {
+    return this.classesService.stopSession(id, user);
+  }
+
   @Post(':id/attendance')
   @Authenticated()
   @ApiOperation({
@@ -145,6 +192,12 @@ export class ClassesController {
           example: '123e4567-e89b-12d3-a456-426614174001',
           description: 'Required for teachers, ignored for students',
         },
+        token: {
+          type: 'string',
+          example: '0a1b2c3d4e5f',
+          description:
+            'Required for students: current BLE beacon token (12 hex chars)',
+        },
       },
     },
   })
@@ -157,26 +210,26 @@ export class ClassesController {
     description:
       'Student not enrolled in course or attendance already registered',
   })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Student token invalid/expired, attendance not open, or student blocked by the teacher',
+  })
   @ApiResponse({ status: 404, description: 'Class or student not found' })
   registerAttendance(
     @Param('id') id: string,
     @Body() body: RegisterAttendanceDto,
     @Req() req: Request,
   ) {
-    let studentId: string;
-
     if (req.user.role === Role.STUDENT) {
-      studentId = req.user.id;
-    } else {
-      if (!body.studentId) {
-        throw new BadRequestException(
-          'studentId is required for teacher requests',
-        );
-      }
-      studentId = body.studentId;
+      return this.classesService.registerWithToken(id, req.user.id, body.token);
     }
-
-    return this.classesService.registerAttendance(id, studentId);
+    if (!body.studentId) {
+      throw new BadRequestException(
+        'studentId is required for teacher requests',
+      );
+    }
+    return this.classesService.markPresentByTeacher(id, body.studentId);
   }
 
   @Delete(':id/attendance/:studentId')
@@ -192,12 +245,20 @@ export class ClassesController {
     description: 'Student ID',
     example: '123e4567-e89b-12d3-a456-426614174001',
   })
+  @ApiQuery({
+    name: 'block',
+    required: false,
+    type: Boolean,
+    description:
+      'Also block the student from registering again in this class (lifted when the teacher marks them present)',
+  })
   @ApiResponse({ status: 200, description: 'Attendance removed successfully' })
   @ApiResponse({ status: 404, description: 'Class or attendance not found' })
   removeAttendance(
     @Param('id') id: string,
     @Param('studentId') studentId: string,
+    @Query('block', new DefaultValuePipe(false), ParseBoolPipe) block: boolean,
   ) {
-    return this.classesService.removeAttendance(id, studentId);
+    return this.classesService.removeAttendance(id, studentId, block);
   }
 }

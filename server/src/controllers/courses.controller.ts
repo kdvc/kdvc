@@ -32,7 +32,7 @@ export class CoursesController {
   constructor(
     private readonly coursesService: CoursesService,
     private readonly classesService: ClassesService,
-  ) { }
+  ) {}
 
   @Post()
   @Authenticated(Role.TEACHER)
@@ -128,7 +128,11 @@ export class CoursesController {
   })
   @ApiResponse({ status: 200, description: 'Course updated successfully' })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  update(@Param('id') id: string, @Body() updateCourseDto: UpdateCourseDto, @Req() { user }: Request) {
+  update(
+    @Param('id') id: string,
+    @Body() updateCourseDto: UpdateCourseDto,
+    @Req() { user }: Request,
+  ) {
     return this.coursesService.update(id, updateCourseDto, user.id);
   }
 
@@ -176,7 +180,11 @@ export class CoursesController {
     description: 'Student already enrolled or user is not a student',
   })
   @ApiResponse({ status: 404, description: 'Course or student not found' })
-  addStudent(@Param('id') id: string, @Body() addStudentDto: AddStudentDto, @Req() { user }: Request) {
+  addStudent(
+    @Param('id') id: string,
+    @Body() addStudentDto: AddStudentDto,
+    @Req() { user }: Request,
+  ) {
     return this.coursesService.addStudent(id, addStudentDto, user.id);
   }
 
@@ -277,7 +285,42 @@ export class CoursesController {
     status: 200,
     description: 'List of all classes in the course',
   })
-  findClasses(@Param('id') id: string) {
-    return this.classesService.findAllByCourse(id);
+  @ApiResponse({ status: 403, description: 'Not allowed to view this course' })
+  findClasses(@Param('id') id: string, @Req() { user }: Request) {
+    return this.classesService.findAllByCourse(id, user);
+  }
+
+  @Post('join')
+  @Authenticated(Role.STUDENT)
+  @ApiOperation({ summary: 'Join a course using a join code' })
+  @ApiBody({
+    description: 'Join code',
+    schema: {
+      type: 'object',
+      properties: {
+        code: { type: 'string', example: 'ABC2345' },
+      },
+      required: ['code'],
+    },
+  })
+  @ApiResponse({ status: 201, description: 'Enrolled in the course' })
+  @ApiResponse({ status: 400, description: 'Already enrolled' })
+  @ApiResponse({ status: 404, description: 'Invalid join code' })
+  joinByCode(@Body('code') code: string, @Req() { user }: Request) {
+    return this.coursesService.joinByCode(code, user);
+  }
+
+  @Post(':id/join-code/rotate')
+  @Authenticated(Role.TEACHER)
+  @ApiOperation({ summary: 'Regenerate the join code of a course' })
+  @ApiParam({
+    name: 'id',
+    description: 'Course ID',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({ status: 201, description: 'New join code generated' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  rotateJoinCode(@Param('id') id: string, @Req() { user }: Request) {
+    return this.coursesService.rotateJoinCode(id, user.id);
   }
 }

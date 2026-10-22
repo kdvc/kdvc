@@ -17,7 +17,7 @@ import { GoogleLoginDto, LoginDto, RefreshTokenDto } from '../dto/auth.dto';
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) { }
+  constructor(private readonly authService: AuthService) {}
 
   @Post('login')
   @ApiOperation({ summary: 'Login with email and password' })
