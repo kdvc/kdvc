@@ -31,3 +31,9 @@
 # OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**
+
+# Credential Manager (Google sign-in): its Play Services provider is loaded by reflection
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}
