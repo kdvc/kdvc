@@ -1,5 +1,6 @@
 package com.kdvc.mobile.ui.student
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,13 +35,19 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kdvc.mobile.domain.model.Attendance
 import com.kdvc.mobile.domain.model.ClassSession
+import com.kdvc.mobile.ui.components.Avatar
 import com.kdvc.mobile.ui.components.EmptyState
 import com.kdvc.mobile.ui.theme.AppColors
 import com.kdvc.mobile.ui.theme.KdvcIcons
@@ -54,6 +63,8 @@ fun StudentClassDetailsScreen(
 ) {
     val course by viewModel.course.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
+    val myId by viewModel.myId.collectAsStateWithLifecycle()
+    var openClassId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(courseId) {
         viewModel.load(courseId)
@@ -109,7 +120,10 @@ fun StudentClassDetailsScreen(
                             )
                         }
                     }
-                    items(classes, key = { it.id }) { klass -> ClassRow(klass) }
+                    items(classes, key = { it.id }) { klass -> ClassRow(klass, onClick = { openClassId = klass.id }) }
+                }
+                current.classes.find { it.id == openClassId }?.let { klass ->
+                    ClassAttendeesSheet(klass = klass, myId = myId, onDismiss = { openClassId = null })
                 }
             }
         }
@@ -148,11 +162,12 @@ private fun AttendanceSummary(present: Int, total: Int) {
 }
 
 @Composable
-private fun ClassRow(klass: ClassSession) {
+private fun ClassRow(klass: ClassSession, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = Spacing.s),
     ) {
         Icon(
@@ -165,10 +180,80 @@ private fun ClassRow(klass: ClassSession) {
         Column(modifier = Modifier.weight(1f)) {
             Text(klass.topic, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = formatClassDate(klass.date),
+                text = "${formatClassDate(klass.date)} · ${presentLabel(klass.attendances.size)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+private fun presentLabel(count: Int) = if (count == 1) "1 presente" else "$count presentes"
+
+/** Who the server registered as present, so classmates can confirm each other's attendance. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClassAttendeesSheet(
+    klass: ClassSession,
+    myId: String?,
+    onDismiss: () -> Unit,
+) {
+    val attendees = remember(klass.attendances) {
+        klass.attendances.sortedBy { (it.studentName ?: "").lowercase() }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(horizontal = Spacing.xl)) {
+            Text(klass.topic, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = "${formatClassDate(klass.date)} · ${presentLabel(attendees.size)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (attendees.isEmpty()) {
+            EmptyState(
+                icon = KdvcIcons.Schedule,
+                text = "Ninguém registrou presença nesta aula.",
+                modifier = Modifier
+                    .padding(vertical = Spacing.xl)
+                    .navigationBarsPadding(),
+            )
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(Spacing.l),
+                modifier = Modifier.navigationBarsPadding(),
+            ) {
+                items(attendees, key = { it.studentId }) { attendance ->
+                    AttendeeRow(attendance, isMe = attendance.studentId == myId)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttendeeRow(attendance: Attendance, isMe: Boolean) {
+    val name = attendance.studentName ?: "Aluno"
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Spacing.s, horizontal = Spacing.s),
+    ) {
+        Avatar(name = name, picture = null, size = 36.dp)
+        Spacer(modifier = Modifier.width(Spacing.m))
+        Text(
+            text = if (isMe) "$name (você)" else name,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            Icons.Default.CheckCircle,
+            contentDescription = "Presente",
+            tint = AppColors.Success,
+        )
     }
 }
