@@ -17,8 +17,14 @@ export class PrismaService
       database: process.env.DB_NAME || 'kdvc',
     });
     const adapter = new PrismaPg(pool);
-    // The beacon secret is only ever selected explicitly (via select).
-    super({ adapter, omit: { class: { beaconSecret: true } } });
+    // Secrets are only ever selected explicitly (via select/omit override).
+    super({
+      adapter,
+      omit: {
+        class: { beaconSecret: true },
+        user: { password: true },
+      },
+    });
   }
 
   async onModuleInit() {

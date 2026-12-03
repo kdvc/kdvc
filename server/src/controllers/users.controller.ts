@@ -80,11 +80,6 @@ export class UsersController {
       properties: {
         name: { type: 'string', example: 'John Doe' },
         email: { type: 'string', example: 'john@example.com' },
-        role: {
-          type: 'string',
-          enum: ['TEACHER', 'STUDENT'],
-          example: 'STUDENT',
-        },
       },
     },
   })

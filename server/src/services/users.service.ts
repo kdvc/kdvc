@@ -97,9 +97,11 @@ export class UsersService {
     });
   }
 
+  // Includes the password hash: only auth code calls this, and it strips it.
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({
       where: { email },
+      omit: { password: false },
     });
   }
 

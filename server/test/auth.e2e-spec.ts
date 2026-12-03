@@ -74,4 +74,33 @@ describe('AuthController & Authenticated Decorator (e2e)', () => {
       expect(response.body).not.toHaveProperty('password');
     });
   });
+
+  describe('/users/:id', () => {
+    it('hides the password hash and ignores role changes', async () => {
+      const { user, access_token } = await authService.register({
+        name: 'Student',
+        email: `student_${Date.now()}@ccc.ufcg.edu.br`,
+        password: 'password',
+        role: Role.STUDENT,
+      });
+      const server = app.getHttpServer() as Application;
+
+      const got = await request(server)
+        .get(`/users/${user.id}`)
+        .set('Authorization', `Bearer ${access_token}`)
+        .expect(200);
+      expect(got.body).not.toHaveProperty('password');
+
+      const patched = await request(server)
+        .patch(`/users/${user.id}`)
+        .set('Authorization', `Bearer ${access_token}`)
+        .send({ name: 'Renamed', role: Role.TEACHER })
+        .expect(200);
+      expect(patched.body).toMatchObject({
+        name: 'Renamed',
+        role: Role.STUDENT,
+      });
+      expect(patched.body).not.toHaveProperty('password');
+    });
+  });
 });
