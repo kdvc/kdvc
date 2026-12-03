@@ -20,7 +20,7 @@ Attendance management system for in-person classes at UFCG (Universidade Federal
 
 ```bash
 cd server
-docker compose up -d          # PostgreSQL on :5432 (user/pass/db: kdvc)
+docker run -d --name kdvc-db -p 5432:5432 -e POSTGRES_USER=kdvc -e POSTGRES_PASSWORD=kdvc -e POSTGRES_DB=kdvc postgres:17   # PostgreSQL on :5432 (user/pass/db: kdvc)
 cp .env.test .env             # then edit — see docs/getting-started.md for required vars
 npm ci
 npx prisma generate

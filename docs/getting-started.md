@@ -15,12 +15,13 @@ KDVC has two deployable parts: a NestJS server and a native Android app. This gu
 
 ### 1.1 Database
 
-The compose file **inside `server/`** provides the database (and, for production, the full stack — see [deployment](./deployment.md)). For local development start only Postgres:
+For local development run Postgres on its own, with its port open to the host:
 
 ```bash
-cd server
-docker compose up -d db
+docker run -d --name kdvc-db -p 5432:5432 -e POSTGRES_USER=kdvc -e POSTGRES_PASSWORD=kdvc -e POSTGRES_DB=kdvc postgres:17
 ```
+
+The compose file inside `server/` is for production (see [deployment](./deployment.md)): it needs `server/.env` and keeps Postgres off the host, so the API and tests on your machine can't reach it.
 
 This starts PostgreSQL 17 with user/password/database `kdvc` — the same values Prisma expects by default (`server/src/database/prisma.service.ts`).
 

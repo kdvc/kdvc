@@ -5,7 +5,7 @@ REST API for the KDVC attendance system. PostgreSQL via Prisma, JWT auth, Google
 ## Setup
 
 ```bash
-docker compose up -d        # PostgreSQL 17 (kdvc:kdvc@localhost:5432/kdvc)
+docker run -d --name kdvc-db -p 5432:5432 -e POSTGRES_USER=kdvc -e POSTGRES_PASSWORD=kdvc -e POSTGRES_DB=kdvc postgres:17   # kdvc:kdvc@localhost:5432/kdvc
 npm ci
 npx prisma generate
 npx prisma migrate dev
@@ -29,7 +29,7 @@ Swagger: `http://localhost:8000/docs`
 ## Tests
 
 ```bash
-npm run test          # unit + e2e (requires the DB from docker compose)
+npm run test          # unit + e2e (requires the Postgres above)
 ```
 
 ## Notes
