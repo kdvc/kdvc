@@ -60,8 +60,8 @@ export class ClassesController {
   @ApiResponse({ status: 201, description: 'Class created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid input data' })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  create(@Body() createClassDto: CreateClassDto) {
-    return this.classesService.create(createClassDto);
+  create(@Body() createClassDto: CreateClassDto, @Req() { user }: Request) {
+    return this.classesService.create(createClassDto, user);
   }
 
   @Get(':id')
@@ -130,8 +130,12 @@ export class ClassesController {
   })
   @ApiResponse({ status: 200, description: 'Class updated successfully' })
   @ApiResponse({ status: 404, description: 'Class not found' })
-  update(@Param('id') id: string, @Body() updateClassDto: UpdateClassDto) {
-    return this.classesService.update(id, updateClassDto);
+  update(
+    @Param('id') id: string,
+    @Body() updateClassDto: UpdateClassDto,
+    @Req() { user }: Request,
+  ) {
+    return this.classesService.update(id, updateClassDto, user);
   }
 
   @Delete(':id')
@@ -144,8 +148,8 @@ export class ClassesController {
   })
   @ApiResponse({ status: 200, description: 'Class deleted successfully' })
   @ApiResponse({ status: 404, description: 'Class not found' })
-  remove(@Param('id') id: string) {
-    return this.classesService.remove(id);
+  remove(@Param('id') id: string, @Req() { user }: Request) {
+    return this.classesService.remove(id, user);
   }
 
   @Post(':id/session/start')
@@ -229,7 +233,11 @@ export class ClassesController {
         'studentId is required for teacher requests',
       );
     }
-    return this.classesService.markPresentByTeacher(id, body.studentId);
+    return this.classesService.markPresentByTeacher(
+      id,
+      body.studentId,
+      req.user,
+    );
   }
 
   @Delete(':id/attendance/:studentId')
@@ -258,7 +266,8 @@ export class ClassesController {
     @Param('id') id: string,
     @Param('studentId') studentId: string,
     @Query('block', new DefaultValuePipe(false), ParseBoolPipe) block: boolean,
+    @Req() { user }: Request,
   ) {
-    return this.classesService.removeAttendance(id, studentId, block);
+    return this.classesService.removeAttendance(id, studentId, block, user);
   }
 }

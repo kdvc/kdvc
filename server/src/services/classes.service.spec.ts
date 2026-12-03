@@ -37,6 +37,9 @@ const mockPrismaService = {
   $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
 };
 
+const teacher = { id: 't1', role: 'TEACHER' } as any;
+const ownedClass = { id: 'cl1', courseId: 'c1', course: { teacherId: 't1' } };
+
 const mockUsersService = {
   findStudent: jest.fn(),
 };
@@ -71,15 +74,26 @@ describe('ClassesService', () => {
         date: new Date('2023-01-01'),
         courseId: 'c1',
       };
-      prisma.course.findUnique.mockResolvedValue({ id: 'c1' }); // Check course existence
+      prisma.course.findUnique.mockResolvedValue({ teacherId: 't1' });
       prisma.class.create.mockResolvedValue({ id: '1', ...dto });
 
-      const result = await service.create(dto);
+      const result = await service.create(dto, teacher);
       expect(prisma.class.create).toHaveBeenCalledWith({
         data: dto,
         include: { course: true, attendances: true },
       });
       expect(result).toEqual({ id: '1', ...dto });
+    });
+
+    it("rejects a class in another teacher's course", async () => {
+      prisma.course.findUnique.mockResolvedValue({ teacherId: 't2' });
+      await expect(
+        service.create(
+          { topic: 'x', date: new Date(), courseId: 'c1' },
+          teacher,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.class.create).not.toHaveBeenCalled();
     });
   });
 
@@ -209,20 +223,39 @@ describe('ClassesService', () => {
   describe('update', () => {
     it('should update class if found', async () => {
       const dto = { topic: 'Updated' };
-      prisma.class.findUnique.mockResolvedValue({ id: 'cl1' });
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
       prisma.class.update.mockResolvedValue({ id: 'cl1', ...dto });
 
-      const result = await service.update('cl1', dto);
+      const result = await service.update('cl1', dto, teacher);
       expect(result).toEqual({ id: 'cl1', ...dto });
+    });
+
+    it("rejects another teacher's class", async () => {
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
+      await expect(
+        service.update('cl1', { topic: 'x' }, {
+          id: 't2',
+          role: 'TEACHER',
+        } as any),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.class.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects moving a class into another teacher's course", async () => {
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
+      prisma.course.findUnique.mockResolvedValue({ teacherId: 't2' });
+      await expect(
+        service.update('cl1', { courseId: 'c2' }, teacher),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
   describe('remove', () => {
     it('should remove class if found', async () => {
-      prisma.class.findUnique.mockResolvedValue({ id: 'cl1' });
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
       prisma.class.delete.mockResolvedValue({ id: 'cl1' });
 
-      const result = await service.remove('cl1');
+      const result = await service.remove('cl1', teacher);
       expect(result).toEqual({ id: 'cl1' });
     });
   });
@@ -405,7 +438,8 @@ describe('ClassesService', () => {
         .spyOn(service, 'registerAttendance')
         .mockResolvedValue({ id: 'att1' } as never);
 
-      await service.markPresentByTeacher('cl1', 's1');
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
+      await service.markPresentByTeacher('cl1', 's1', teacher);
       expect(prisma.attendanceBlock.deleteMany).toHaveBeenCalledWith({
         where: { classId: 'cl1', studentId: 's1' },
       });
@@ -415,14 +449,14 @@ describe('ClassesService', () => {
 
   describe('removeAttendance', () => {
     it('removes attendance and blocks the student when asked', async () => {
-      prisma.class.findUnique.mockResolvedValue({ id: 'cl1' });
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
       prisma.attendance.deleteMany.mockResolvedValue({ count: 1 });
       prisma.attendanceBlock.upsert.mockResolvedValue({
         classId: 'cl1',
         studentId: 's1',
       });
 
-      const result = await service.removeAttendance('cl1', 's1', true);
+      const result = await service.removeAttendance('cl1', 's1', true, teacher);
       expect(prisma.attendance.deleteMany).toHaveBeenCalledWith({
         where: { classId: 'cl1', studentId: 's1' },
       });
@@ -430,21 +464,26 @@ describe('ClassesService', () => {
     });
 
     it('should remove attendance if found', async () => {
-      prisma.class.findUnique.mockResolvedValue({ id: 'cl1' }); // findOne class
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
       prisma.attendance.findUnique.mockResolvedValue({ id: 'att1' });
       prisma.attendance.delete.mockResolvedValue({ id: 'att1' });
 
-      const result = await service.removeAttendance('cl1', 's1');
+      const result = await service.removeAttendance(
+        'cl1',
+        's1',
+        false,
+        teacher,
+      );
       expect(result).toEqual({ id: 'att1' });
     });
 
     it('should throw NotFoundException if attendance not found', async () => {
-      prisma.class.findUnique.mockResolvedValue({ id: 'cl1' });
+      prisma.class.findUnique.mockResolvedValue(ownedClass);
       prisma.attendance.findUnique.mockResolvedValue(null);
 
-      await expect(service.removeAttendance('cl1', 's1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.removeAttendance('cl1', 's1', false, teacher),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

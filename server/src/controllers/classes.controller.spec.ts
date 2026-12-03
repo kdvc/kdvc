@@ -43,10 +43,14 @@ describe('ClassesController', () => {
     jest.clearAllMocks();
   });
 
+  const teacherReq = {
+    user: { id: 't1', role: 'TEACHER' },
+  } as unknown as Request;
+
   it('should create class', async () => {
     const dto = { topic: 'T', date: '2023-01-01', courseId: 'c1' };
-    await controller.create(dto as CreateClassDto);
-    expect(service.create).toHaveBeenCalledWith(dto);
+    await controller.create(dto as CreateClassDto, teacherReq);
+    expect(service.create).toHaveBeenCalledWith(dto, teacherReq.user);
   });
 
   it('should find one class', async () => {
@@ -63,13 +67,13 @@ describe('ClassesController', () => {
 
   it('should update class', async () => {
     const dto = { topic: 'New' };
-    await controller.update('cl1', dto);
-    expect(service.update).toHaveBeenCalledWith('cl1', dto);
+    await controller.update('cl1', dto, teacherReq);
+    expect(service.update).toHaveBeenCalledWith('cl1', dto, teacherReq.user);
   });
 
   it('should remove class', async () => {
-    await controller.remove('cl1');
-    expect(service.remove).toHaveBeenCalledWith('cl1');
+    await controller.remove('cl1', teacherReq);
+    expect(service.remove).toHaveBeenCalledWith('cl1', teacherReq.user);
   });
 
   describe('registerAttendance', () => {
@@ -104,7 +108,11 @@ describe('ClassesController', () => {
           req as unknown as Request,
         ),
       ).resolves.toEqual(result);
-      expect(service.markPresentByTeacher).toHaveBeenCalledWith('c1', 's2');
+      expect(service.markPresentByTeacher).toHaveBeenCalledWith(
+        'c1',
+        's2',
+        req.user,
+      );
     });
 
     it('should throw BadRequestException if teacher provides no studentId', () => {
@@ -116,12 +124,22 @@ describe('ClassesController', () => {
   });
 
   it('should remove attendance', async () => {
-    await controller.removeAttendance('cl1', 's1', false);
-    expect(service.removeAttendance).toHaveBeenCalledWith('cl1', 's1', false);
+    await controller.removeAttendance('cl1', 's1', false, teacherReq);
+    expect(service.removeAttendance).toHaveBeenCalledWith(
+      'cl1',
+      's1',
+      false,
+      teacherReq.user,
+    );
   });
 
   it('should remove attendance and block the student', async () => {
-    await controller.removeAttendance('cl1', 's1', true);
-    expect(service.removeAttendance).toHaveBeenCalledWith('cl1', 's1', true);
+    await controller.removeAttendance('cl1', 's1', true, teacherReq);
+    expect(service.removeAttendance).toHaveBeenCalledWith(
+      'cl1',
+      's1',
+      true,
+      teacherReq.user,
+    );
   });
 });

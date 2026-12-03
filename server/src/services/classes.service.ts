@@ -32,15 +32,8 @@ export class ClassesService {
     private readonly usersService: UsersService,
   ) {}
 
-  async create(data: CreateClassDto) {
-    // Verify course exists
-    const course = await this.prisma.course.findUnique({
-      where: { id: data.courseId },
-    });
-
-    if (!course) {
-      throw new NotFoundException(`Course with ID ${data.courseId} not found`);
-    }
+  async create(data: CreateClassDto, user: User) {
+    await this.assertOwnsCourse(data.courseId, user);
 
     return this.prisma.class.create({
       data,
@@ -113,6 +106,19 @@ export class ClassesService {
     return classEntity.attendances;
   }
 
+  private async assertOwnsCourse(courseId: string, user: User) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: { teacherId: true },
+    });
+    if (!course) {
+      throw new NotFoundException(`Course with ID ${courseId} not found`);
+    }
+    if (course.teacherId !== user.id) {
+      throw new ForbiddenException('You are not the teacher of this course');
+    }
+  }
+
   private async assertCourseAccess(
     courseId: string,
     teacherId: string,
@@ -140,8 +146,11 @@ export class ClassesService {
     throw new ForbiddenException();
   }
 
-  async update(id: string, data: UpdateClassDto) {
-    await this.findOne(id); // Check if exists
+  async update(id: string, data: UpdateClassDto, user: User) {
+    await this.findOneForUser(id, user);
+    if (data.courseId) {
+      await this.assertOwnsCourse(data.courseId, user);
+    }
 
     return this.prisma.class.update({
       where: { id },
@@ -153,8 +162,8 @@ export class ClassesService {
     });
   }
 
-  async remove(id: string) {
-    await this.findOne(id); // Check if exists
+  async remove(id: string, user: User) {
+    await this.findOneForUser(id, user);
 
     return this.prisma.class.delete({
       where: { id },
@@ -290,7 +299,8 @@ export class ClassesService {
   }
 
   /** Teacher marks a student present, lifting any block on them. */
-  async markPresentByTeacher(classId: string, studentId: string) {
+  async markPresentByTeacher(classId: string, studentId: string, user: User) {
+    await this.findOneForUser(classId, user);
     await this.prisma.attendanceBlock.deleteMany({
       where: { classId, studentId },
     });
@@ -373,9 +383,13 @@ export class ClassesService {
    * Removes a student's attendance. With [block], the student also can't
    * register again in this class until the teacher marks them present.
    */
-  async removeAttendance(classId: string, studentId: string, block = false) {
-    // Verify class exists
-    await this.findOne(classId);
+  async removeAttendance(
+    classId: string,
+    studentId: string,
+    block: boolean,
+    user: User,
+  ) {
+    await this.findOneForUser(classId, user);
 
     if (block) {
       const key = { classId_studentId: { classId, studentId } };
