@@ -28,10 +28,6 @@ export class UpdateUserDto {
   @IsOptional()
   name?: string;
 
-  @IsEmail()
-  @IsOptional()
-  email?: string;
-
   @IsString()
   @IsOptional()
   enrollmentId?: string;

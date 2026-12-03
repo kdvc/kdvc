@@ -68,17 +68,6 @@ export class UsersService {
   async update(id: string, data: UpdateUserDto) {
     await this.findOne(id);
 
-    if (data.email) {
-      const existing = await this.prisma.user.findUnique({
-        where: { email: data.email },
-      });
-      if (existing && existing.id !== id) {
-        throw new ConflictException(
-          `User with email ${data.email} already exists`,
-        );
-      }
-    }
-
     const cleaned = Object.fromEntries(
       Object.entries(data).filter(([, value]) => value != null),
     ) as UpdateUserDto;

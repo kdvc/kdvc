@@ -2,11 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Request } from 'express';
 import { UsersController } from './users.controller';
 import { UsersService } from '../services/users.service';
-import { CreateUserDto } from '../dto/users.dto';
 import { UnauthorizedException } from '@nestjs/common';
 
 const mockUsersService = {
-  create: jest.fn(),
   findOne: jest.fn(),
   update: jest.fn(),
   remove: jest.fn(),
@@ -28,32 +26,6 @@ describe('UsersController', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
-  });
-
-  describe('create', () => {
-    it('should create user', async () => {
-      const dto = {
-        name: 'Use',
-        email: 'e@e.com',
-        password: 'p',
-        role: 'STUDENT',
-      };
-      await controller.create(dto as CreateUserDto);
-      expect(service.create).toHaveBeenCalledWith(dto);
-    });
-
-    it('should propagate service errors', async () => {
-      const dto = {
-        name: 'Use',
-        email: 'e@e.com',
-        password: 'p',
-        role: 'STUDENT',
-      };
-      service.create.mockRejectedValue(new Error('Service Error'));
-      await expect(controller.create(dto as CreateUserDto)).rejects.toThrow(
-        'Service Error',
-      );
-    });
   });
 
   describe('findOne', () => {

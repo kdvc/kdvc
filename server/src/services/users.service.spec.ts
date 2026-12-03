@@ -150,27 +150,6 @@ describe('UsersService', () => {
       const result = await service.update('1', dto);
       expect(result).toEqual({ id: '1', ...dto });
     });
-
-    it('should throw ConflictException if email is taken by another user', async () => {
-      const dto = { email: 'taken@test.com' };
-      prisma.user.findUnique
-        .mockResolvedValueOnce({ id: '1' }) // findOne check
-        .mockResolvedValueOnce({ id: '2', email: 'taken@test.com' }); // email check
-
-      await expect(service.update('1', dto)).rejects.toThrow(ConflictException);
-    });
-
-    it('should NOT throw ConflictException if email is same as user', async () => {
-      const dto = { email: 'mine@test.com' };
-      prisma.user.findUnique
-        .mockResolvedValueOnce({ id: '1', email: 'mine@test.com' }) // findOne check
-        .mockResolvedValueOnce({ id: '1', email: 'mine@test.com' }); // email check
-
-      prisma.user.update.mockResolvedValue({ id: '1', ...dto });
-
-      const result = await service.update('1', dto);
-      expect(result).toBeDefined();
-    });
   });
 
   describe('remove', () => {

@@ -22,7 +22,7 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/users (POST) - should return 400 with empty body', () => {
-    return request(app.getHttpServer()).post('/users').send({}).expect(400);
+  it('/users (POST) is gone: accounts come from Google sign-in', () => {
+    return request(app.getHttpServer()).post('/users').send({}).expect(404);
   });
 });
