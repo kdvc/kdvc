@@ -6,6 +6,7 @@ import com.kdvc.mobile.data.remote.ApiClient
 import com.kdvc.mobile.data.remote.apiCall
 import com.kdvc.mobile.data.remote.dto.AddStudentRequest
 import com.kdvc.mobile.data.remote.dto.BatchEnrollRequest
+import com.kdvc.mobile.data.remote.dto.BatchEnrollResponse
 import com.kdvc.mobile.data.remote.dto.CreateCourseRequest
 import com.kdvc.mobile.data.remote.dto.CourseSchedulePayload
 import com.kdvc.mobile.data.remote.dto.JoinCourseRequest
@@ -95,8 +96,8 @@ class CourseRepository @Inject constructor(
         apiClient.api.addStudent(courseId, AddStudentRequest(studentId = studentId))
     }
 
-    suspend fun addStudentsBatch(courseId: String, emails: List<String>): List<String> = apiCall {
-        apiClient.api.addStudentsBatch(courseId, BatchEnrollRequest(emails = emails)).added
+    suspend fun addStudentsBatch(courseId: String, emails: List<String>): BatchEnrollResponse = apiCall {
+        apiClient.api.addStudentsBatch(courseId, BatchEnrollRequest(emails = emails))
     }
 
     suspend fun getCourseStudents(courseId: String): List<User> = apiCall {

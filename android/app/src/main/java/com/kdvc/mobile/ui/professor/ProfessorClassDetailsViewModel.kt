@@ -79,9 +79,11 @@ class ProfessorClassDetailsViewModel @Inject constructor(
     fun addStudentsByEmail(emails: List<String>) {
         viewModelScope.launch {
             try {
-                val added = courseRepository.addStudentsBatch(courseId, emails)
+                val result = courseRepository.addStudentsBatch(courseId, emails)
                 refresh()
-                _notice.value = "${added.size} aluno(s) adicionado(s)"
+                _notice.value = "${result.added.size} aluno(s) adicionado(s)" +
+                    if (result.skipped.isEmpty()) "" else
+                        ". Ignorados (não são e-mails de aluno @ccc): ${result.skipped.joinToString()}"
             } catch (e: Exception) {
                 _error.value = e.message
             }

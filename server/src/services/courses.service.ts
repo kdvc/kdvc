@@ -422,6 +422,9 @@ export class CoursesService {
     }
 
     const userIds = allUsersToAdd.map((s) => s.id);
+    // Invalid or non-student e-mails, so the teacher sees who was left out
+    const studentEmails = new Set(allUsersToAdd.map((u) => u.email));
+    const skipped = emails.filter((e) => !studentEmails.has(e));
 
     // Check which students are already enrolled
     const existingEnrollments = await this.prisma.studentCourse.findMany({
@@ -446,7 +449,7 @@ export class CoursesService {
     );
 
     if (studentsToEnroll.length === 0) {
-      return { message: 'All users are already enrolled', added: [] };
+      return { message: 'All users are already enrolled', added: [], skipped };
     }
 
     // Bulk create enrollments
@@ -461,6 +464,7 @@ export class CoursesService {
     return {
       message: `${studentsToEnroll.length} students added successfully`,
       added: studentsToEnroll.map((s) => s.email),
+      skipped,
     };
   }
 

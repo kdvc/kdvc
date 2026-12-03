@@ -149,6 +149,7 @@ data class BatchEnrollRequest(
 data class BatchEnrollResponse(
     val message: String,
     val added: List<String> = emptyList(),
+    val skipped: List<String> = emptyList(),
 )
 
 @Serializable
