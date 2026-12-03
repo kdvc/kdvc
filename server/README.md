@@ -34,5 +34,5 @@ npm run test          # unit + e2e (requires the DB from docker compose)
 
 ## Notes
 
-- The database connection is built from `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` (defaults: `kdvc`), not `DATABASE_URL`.
+- The database connection uses `DATABASE_URL` when set, else `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` (defaults: `kdvc`). See `.env.example`.
 - API reference: [`docs/api-reference.md`](../docs/api-reference.md) · Known issues: [`docs/limitations.md`](../docs/limitations.md)

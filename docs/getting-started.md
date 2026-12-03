@@ -26,7 +26,7 @@ This starts PostgreSQL 17 with user/password/database `kdvc` — the same values
 
 ### 1.2 Environment variables
 
-No `.env` is committed. Create `server/.env`:
+No `.env` is committed. Copy `server/.env.example` to `server/.env`, or create it:
 
 ```bash
 # Mandatory — JWT signing (the app fails hard without it)
@@ -42,7 +42,8 @@ GOOGLE_CLIENT_ID=396493098070-9p9p64ms4c9qsdv8v8hsgdfqgbcmtotp.apps.googleuserco
 # Optional — server port (default 8000)
 # PORT=8000
 
-# Optional — database overrides (defaults shown)
+# Optional — database: DATABASE_URL wins; otherwise these (defaults shown)
+# DATABASE_URL=postgresql://kdvc:kdvc@localhost:5432/kdvc
 # DB_HOST=localhost
 # DB_PORT=5432
 # DB_USER=kdvc
@@ -50,7 +51,7 @@ GOOGLE_CLIENT_ID=396493098070-9p9p64ms4c9qsdv8v8hsgdfqgbcmtotp.apps.googleuserco
 # DB_NAME=kdvc
 ```
 
-> **Pitfalls:** the code reads `JWT_SECRET_KEY`, not `JWT_SECRET`. `DATABASE_URL` is only read by the Prisma CLI (migrations); the running app connects with `DB_HOST`/`DB_USER`/etc. See [limitations](./limitations.md).
+> **Pitfall:** the code reads `JWT_SECRET_KEY`, not `JWT_SECRET`. The app and the Prisma CLI both use `DATABASE_URL` when it is set.
 
 ### 1.3 Install, generate, migrate, run
 
@@ -71,7 +72,7 @@ npm run test               # runs unit AND e2e specs (needs the DB running; load
 npm run test:cov
 ```
 
-`npm test` is what CI runs. Prefer it over `npm run test:e2e`, whose config does not load `.env.test` (known issue — see [limitations](./limitations.md)).
+`npm test` is what CI runs (unit + e2e). `npm run test:e2e` runs only the e2e suites; both load `.env.test`.
 
 ## 2. Android app
 
@@ -106,6 +107,17 @@ echo 'API_URL=http://192.168.1.50:8000/' >> android/local.properties
 ```
 
 Debug builds allow cleartext HTTP via a debug-only manifest; release builds should use HTTPS.
+
+Release builds are minified (R8) and signed with your release key when these are set (in `~/.gradle/gradle.properties` or `android/local.properties`, never committed); otherwise with the debug keystore:
+
+```properties
+RELEASE_STORE_FILE=/path/to/release.jks
+RELEASE_STORE_PASSWORD=...
+RELEASE_KEY_ALIAS=...
+RELEASE_KEY_PASSWORD=...
+```
+
+A new key's SHA-1 must be added to the Android OAuth client in the Google Cloud console, or Google sign-in fails in that build.
 
 ### 2.3 Google Sign-In
 

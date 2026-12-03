@@ -120,4 +120,4 @@ cat backup_2026-10-09.sql | docker compose exec -T db psql -U kdvc kdvc
 - The app container runs as the unprivileged `node` user and listens on `8000` inside the network; only `APP_PORT` is published to the host.
 - `db` is not published to the host by default (internal Docker network only). To poke it locally: `docker compose exec db psql -U kdvc kdvc`.
 - The runtime image omits dev dependencies; the Prisma CLI used by `migrate` comes from the separate `migrate` target that keeps the full `node_modules`.
-- `DATABASE_URL` is only consumed by the Prisma CLI (migrations); the app itself connects with `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME`/`DB_PORT`.
+- The app and the Prisma CLI both connect with `DATABASE_URL`, which compose builds from `DB_USER`/`DB_PASSWORD`/`DB_NAME`.

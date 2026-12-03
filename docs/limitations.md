@@ -1,31 +1,19 @@
 # Known limitations
 
-Honest list of caveats, split into **server** and **Android app**. Several of these are inherited from the original system and were deliberately left untouched when the app was rewritten in Kotlin.
+Honest list of caveats, split into **server** and **Android app**. What is left here is by design, an OS rule, or a known trade-off.
 
 ## Server
 
-### Setup pitfalls
+### Security
 
-- **`DATABASE_URL` is read only by the Prisma CLI** (migrations, via `server/prisma.config.ts`); the app builds its connection from `DB_HOST/DB_USER/DB_PASSWORD/DB_NAME/DB_PORT` at runtime. Setting `DATABASE_URL` alone has no effect on the running API.
-- **`npm run test:e2e` does not load `.env.test`** (`test/jest-e2e.json` lacks `setupFilesAfterEnv`), so JWT-dependent specs fail unless env vars are exported in the shell. Use `npm run test`, which CI runs.
-- **`npm run nodemon` is an infinite recursion** (`nodemon` script calls itself) and never works.
-- **No `.env.example` is committed** — the required variables are documented in [getting started](./getting-started.md) and [deployment](./deployment.md).
-
-### Security (known, unfixed)
-
-These affect any client of the API, including the Kotlin app:
-
-- **`POST /users` is public and unrestricted** — anyone can create a user with any e-mail/role (domain checks apply only to Google sign-in and batch enrollment).
-- **Privilege escalation** — `PATCH /users/:id` accepts a `role` field and only checks that you edit yourself, so a student can promote themselves to `TEACHER`.
-- **`GET /users/:id` returns the password hash** (only `GET /auth/me` strips it).
-- **No ownership checks on classes** — any `TEACHER` can update/delete any course's classes; any authenticated user can read any class's attendance list.
 - **Attendance proximity is checked with a rotating token, not measured.** Students must send the current beacon token (or the 6-digit code), which changes every 30 s and is only valid while the teacher's session is open. A student in the room can still relay the current code to someone outside within that window. The token proves recent contact, not physical presence.
+- **One phone per student is enforced by `ANDROID_ID`.** It survives reinstalls but not a factory reset (the teacher then releases the old phone). On a rooted phone it can be faked; stronger proof would need Android Key Attestation or Play Integrity. It also binds an account to a phone, not to a person: a student can still hand their phone to someone else.
+- **A student can delete their own account** (`DELETE /users/:id`) and sign in again on another phone. The new account starts with no courses and no attendance, so it shows up to the teacher.
 
 ### Behavior notes
 
 - E-mail domain rules (`+1` in the local part → TEACHER; `computacao`/`dsc` → TEACHER; `ccc` → STUDENT) are applied only at account creation; existing users are never re-validated.
-- Batch enrollment silently skips invalid/non-`ccc` e-mails (partial success).
-- Unused dependencies (`sequelize`, `@nestjs/websockets`, `ws`) are installed but not used.
+- Batch enrollment is a partial success: invalid or non-student e-mails are skipped and returned in `skipped`, and the app lists them.
 
 ## Android app
 
@@ -35,8 +23,8 @@ These affect any client of the API, including the Kotlin app:
 - **Android 8–11 need location services on** for students to receive BLE scan results (an OS rule). The app prompts for it; Android 12+ doesn't need it.
 - **Attendance modal/presence registration requires network.** The Room cache shows last-known courses/classes offline, but registering presence and starting classes need the API.
 - **Access token expiry (7 days) triggers a silent re-login** unless a refresh token is present — the app stores the refresh token and uses `POST /auth/refresh`, but if the server session is gone the login screen is shown again.
-- **Course pictures are stored as base64 data URIs** in a Postgres `TEXT` column — fine for small images, not suitable for large photos.
-- **Release builds are not minified/signed for distribution** — the release build type currently signs with the debug keystore.
+- **Pictures are stored as base64 data URIs** in a Postgres `TEXT` column. The app downsizes them to 512 px JPEG before upload and the API rejects anything over 500 000 characters, so this is fine for avatars, not for photo galleries.
+- **Release builds use the debug keystore unless `RELEASE_STORE_FILE` and the related properties are set** (see [getting started](./getting-started.md#22-api-base-url)).
 - **Google Sign-In requires the registered SHA-1.** The project reuses the original debug keystore so the existing Google web client keeps working; a new keystore would need its SHA-1 added in the Google Cloud console.
 
 ## Server ↔ app contract notes

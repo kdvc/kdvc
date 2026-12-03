@@ -28,19 +28,30 @@ Tokens are JWTs issued by the server, valid for **7 days** (access) and **30 day
 
 | Method | Route | Auth | Description |
 |---|---|---|---|
-| POST | `/auth/login` | ❌ | Login with e-mail and password. Returns `access_token` and user data. |
+| POST | `/auth/login` | ❌ | Login with e-mail and password (accounts with a password only; there is no public sign-up). Students must also send `deviceId`. Returns `access_token` and user data. |
 | POST | `/auth/refresh` | ❌ | Exchange a valid `refresh_token` for a new `access_token`. |
 | GET | `/auth/me` | ✅ | Profile of the authenticated user (from the token). |
-| POST | `/auth/google/login` | ❌ | Mobile login: receives the Google `id_token` (Bearer header or body) and returns internal JWTs. Creates the user on first access. |
+| POST | `/auth/google/login` | ❌ | Mobile login: receives the Google `id_token` (Bearer header or body) and `deviceId` (body), and returns internal JWTs. Creates the user on first access. See [one phone per student](#one-phone-per-student). |
 | GET | `/auth/google/callback` | ❌ | Web OAuth callback (receives `code` as query param). |
+
+### One phone per student
+
+A student account is bound to the first phone that signs in. The app sends `deviceId` (Android's `ANDROID_ID`) to `POST /auth/google/login`; the server stores it in `User.deviceId` (unique, so one phone also can't hold two student accounts) and puts it in the access and refresh tokens.
+
+- Sign-in from another phone → **409** ("Esta conta já está vinculada a outro celular…").
+- Phone already bound to another student → **409**.
+- No `deviceId` (old app) → **403**.
+- A student token whose `deviceId` isn't the bound phone → **401** on every route, including `/auth/refresh`. Raw Google `id_token`s are refused for students, since they carry no phone.
+- A teacher of a course the student is enrolled in releases the phone with `DELETE /courses/:id/students/:studentId/device`; the next phone to sign in is bound, and the old phone's tokens stop working.
+
+Teachers are not bound.
 
 ### Users — `/users`
 
 | Method | Route | Auth | Description |
 |---|---|---|---|
-| POST | `/users` | ❌ | Create a user (teacher or student) with e-mail and password. |
-| GET | `/users/:id` | ✅ | Fetch a user by ID. |
-| PATCH | `/users/:id` | ✅ | Update own profile (name, e-mail, photo, matrícula…). Only the own user. |
+| GET | `/users/:id` | ✅ | Fetch a user by ID (never includes the password hash). |
+| PATCH | `/users/:id` | ✅ | Update own profile (`name`, `displayName`, `enrollmentId`, `profilePicture`). Only the own user. Role and e-mail can't be changed. |
 | DELETE | `/users/:id` | ✅ | Delete own account. |
 
 ### Courses — `/courses`
@@ -55,21 +66,22 @@ Tokens are JWTs issued by the server, valid for **7 days** (access) and **30 day
 | POST | `/courses/join` | ✅ | STUDENT | Enroll in a course with `{ "code": "ABC2345" }` (case-insensitive). 404 for unknown codes, 400 if already enrolled. |
 | POST | `/courses/:id/join-code/rotate` | ✅ | TEACHER | Generate a new `joinCode` for the course. Owner only. |
 | POST | `/courses/:id/students` | ✅ | TEACHER | Enroll a student by ID. |
-| POST | `/courses/:id/students/batch` | ✅ | TEACHER | Batch-enroll by e-mail (`{ "emails": [...] }`). Creates missing `@ccc` accounts automatically. |
+| POST | `/courses/:id/students/batch` | ✅ | TEACHER | Batch-enroll by e-mail (`{ "emails": [...] }`). Creates missing `@ccc` accounts automatically. Returns `{ message, added, skipped }`; `skipped` lists e-mails that are not student e-mails. |
 | GET | `/courses/:id/students` | ✅ | TEACHER | List enrolled students. |
 | DELETE | `/courses/:id/students/:studentId` | ✅ | TEACHER | Unenroll a student. |
+| DELETE | `/courses/:id/students/:studentId/device` | ✅ | TEACHER | Release an enrolled student's bound phone so they can sign in on another one. Owner only. |
 | GET | `/courses/:id/classes` | ✅ | Any | All classes of the course with attendance records. Owner teacher or enrolled student only (403 otherwise). |
 
 ### Classes — `/classes`
 
 | Method | Route | Auth | Role | Description |
 |---|---|---|---|---|
-| POST | `/classes` | ✅ | TEACHER | Create a class (`courseId`, `topic`, `date`). |
+| POST | `/classes` | ✅ | TEACHER | Create a class (`courseId`, `topic`, `date`). Own courses only. |
 | GET | `/classes/:id` | ✅ | Any | Class detail with its attendances (student id/name only). Owner teacher or enrolled student only. |
 | GET | `/classes/:id/attendance` | ✅ | Any | Present list of the class (`studentId`, `createdAt`, `student: {id, name, displayName}`). Owner teacher or enrolled student only. |
-| PATCH | `/classes/:id` | ✅ | TEACHER | Update topic, date or course. |
-| DELETE | `/classes/:id` | ✅ | TEACHER | Delete a class. |
-| POST | `/classes/:id/attendance` | ✅ | Any | Register presence. Teachers pass `{ "studentId": "..." }`. Students pass `{ "token": "<12 hex>" }`, the current BLE beacon token. It is accepted only while attendance is open and for the current 30 s slot (2 slots of grace behind, 1 ahead); otherwise **403**. |
+| PATCH | `/classes/:id` | ✅ | TEACHER | Update topic, date or course (to another own course). Owner only. |
+| DELETE | `/classes/:id` | ✅ | TEACHER | Delete a class. Owner only. |
+| POST | `/classes/:id/attendance` | ✅ | Any | Register presence. Teachers pass `{ "studentId": "..." }` (own courses only). Students pass `{ "token": "<12 hex>" }`, the current BLE beacon token. It is accepted only while attendance is open and for the current 30 s slot (2 slots of grace behind, 1 ahead); otherwise **403**. |
 | POST | `/classes/:id/session/start` | ✅ | TEACHER | Open attendance (for 3 h) and return the beacon config `{ classId, beaconId, secret (base64), slotSeconds, serverTime }`. Owner teacher only. |
 | POST | `/classes/:id/session/stop` | ✅ | TEACHER | Close attendance. |
 

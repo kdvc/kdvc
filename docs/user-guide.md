@@ -41,7 +41,7 @@ Your home screen lists your disciplines with the number of students. Tap **"Nova
 
 - **"Iniciar chamada"**: type the topic (today's date is pre-filled) and tap **Começar**. The live attendance screen opens.
 - **Aulas tab:** every class with its date and `present/total`. Tap a class to mark or unmark students. The **⋮** menu has **Reabrir chamada**, **Exportar CSV** and **Excluir**.
-- **Alunos tab:** the 7-character **join code** (**Compartilhar** / **Gerar outro**), **Adicionar por e-mail** (paste a list or pick a file; missing `@ccc` accounts are created), and the student list.
+- **Alunos tab:** the 7-character **join code** (**Compartilhar** / **Gerar outro**), **Adicionar por e-mail** (paste a list or pick a file; missing `@ccc` accounts are created, and e-mails that aren't student e-mails are listed as ignored), and the student list. Each student account works on **one phone only**; when a student changes phones, tap ↻ next to their name (**Liberar troca de celular**) and they can sign in on the new one.
 - **⋮ (top right):** export the full-course CSV (`matricula, nome, presencas, aulas, percentual`), edit or delete the discipline.
 
 ### Live attendance
