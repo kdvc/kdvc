@@ -45,6 +45,15 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Real release key, from gradle properties or local.properties (never committed)
+        configValue("RELEASE_STORE_FILE")?.let { store ->
+            create("release") {
+                storeFile = file(store)
+                storePassword = configValue("RELEASE_STORE_PASSWORD")
+                keyAlias = configValue("RELEASE_KEY_ALIAS")
+                keyPassword = configValue("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -56,7 +65,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            // Without a release key, fall back to the debug one (its SHA-1 is registered for Google sign-in)
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
