@@ -247,6 +247,22 @@ export class CoursesController {
     return this.coursesService.addStudentsByEmail(id, body.emails, user.id);
   }
 
+  @Delete(':id/students/:studentId/device')
+  @Authenticated(Role.TEACHER)
+  @ApiOperation({
+    summary:
+      "Release a student's bound phone so they can sign in from another one",
+  })
+  @ApiResponse({ status: 200, description: 'Device released' })
+  @ApiResponse({ status: 404, description: 'Course or enrollment not found' })
+  releaseStudentDevice(
+    @Param('id') id: string,
+    @Param('studentId') studentId: string,
+    @Req() { user }: Request,
+  ) {
+    return this.coursesService.releaseStudentDevice(id, studentId, user.id);
+  }
+
   @Delete(':id/students/:studentId')
   @Authenticated(Role.TEACHER)
   @ApiOperation({ summary: 'Remove a student from a course' })

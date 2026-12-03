@@ -107,6 +107,10 @@ class CourseRepository @Inject constructor(
         apiClient.api.removeStudent(courseId, studentId)
     }
 
+    suspend fun releaseStudentDevice(courseId: String, studentId: String) = apiCall {
+        apiClient.api.releaseStudentDevice(courseId, studentId)
+    }
+
     suspend fun joinByCode(code: String): Course = apiCall {
         apiClient.api.joinCourseByCode(JoinCourseRequest(code = code)).toDomain()
     }

@@ -88,6 +88,8 @@ class LoginViewModel @Inject constructor(
             } catch (e: ApiException) {
                 _uiState.value = LoginUiState(
                     error = when {
+                        // one-phone-per-student rule; the server message says what to do
+                        e.code == 409 -> e.message
                         e.code == 403 ->
                             "Apenas emails @ccc.ufcg.edu.br (Aluno) ou @computacao/@dsc (Professor) são permitidos."
                         e.code == 401 ->

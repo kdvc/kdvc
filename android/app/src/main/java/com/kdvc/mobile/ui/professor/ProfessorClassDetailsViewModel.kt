@@ -99,6 +99,17 @@ class ProfessorClassDetailsViewModel @Inject constructor(
         }
     }
 
+    fun releaseStudentDevice(studentId: String) {
+        viewModelScope.launch {
+            try {
+                courseRepository.releaseStudentDevice(courseId, studentId)
+                _notice.value = "Troca de celular liberada"
+            } catch (e: Exception) {
+                _error.value = e.message
+            }
+        }
+    }
+
     fun rotateJoinCode() {
         viewModelScope.launch {
             try {

@@ -145,6 +145,7 @@ describe('CoursesController (e2e) - Join code', () => {
       email: `student_join_${Date.now()}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     studentToken = studentResult.access_token;
     studentId = studentResult.user.id;

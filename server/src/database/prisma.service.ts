@@ -22,7 +22,7 @@ export class PrismaService
       adapter,
       omit: {
         class: { beaconSecret: true },
-        user: { password: true },
+        user: { password: true, deviceId: true },
       },
     });
   }

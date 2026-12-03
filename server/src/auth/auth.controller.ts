@@ -32,7 +32,7 @@ export class AuthController {
     },
   })
   async login(@Body() body: LoginDto) {
-    return this.authService.login(body.email, body.password);
+    return this.authService.login(body.email, body.password, body.deviceId);
   }
 
   @Get('google/callback')
@@ -68,13 +68,8 @@ export class AuthController {
   @Get('me')
   @Authenticated()
   @ApiOperation({ summary: 'Get current user profile' })
-  getProfile(@Req() req: Request) {
-    const user = req.user as any;
-    if (user) {
-      const { password, ...rest } = user;
-      return rest;
-    }
-    return user;
+  getProfile(@Req() { user }: Request) {
+    return { ...user, password: undefined, deviceId: undefined };
   }
 
   @Post('google/login')
@@ -99,7 +94,7 @@ export class AuthController {
       );
     }
 
-    return this.authService.loginWithGoogleIdToken(idToken);
+    return this.authService.loginWithGoogleIdToken(idToken, body.deviceId);
   }
 
   @Post('refresh')

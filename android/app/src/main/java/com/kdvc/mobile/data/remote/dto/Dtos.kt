@@ -33,6 +33,8 @@ data class RefreshResponse(
 @Serializable
 data class GoogleLoginRequest(
     @SerialName("idToken") val idToken: String,
+    /** Students' accounts are bound to the first phone that signs in. */
+    @SerialName("deviceId") val deviceId: String,
 )
 
 @Serializable

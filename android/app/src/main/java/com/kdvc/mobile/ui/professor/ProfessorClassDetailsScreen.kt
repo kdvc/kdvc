@@ -108,6 +108,7 @@ fun ProfessorClassDetailsScreen(
     var openClassId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDeleteClass by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmRemoveStudent by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmReleaseDevice by rememberSaveable { mutableStateOf<String?>(null) }
 
     val snackbar = remember { SnackbarHostState() }
     val requireBluetooth = rememberBluetoothGate(BluetoothPurpose.ADVERTISE)
@@ -211,6 +212,7 @@ fun ProfessorClassDetailsScreen(
                     onRotateCode = viewModel::rotateJoinCode,
                     onAddByEmail = { showBatchAdd = true },
                     onRemove = { confirmRemoveStudent = it.id },
+                    onReleaseDevice = { confirmReleaseDevice = it.id },
                 )
             }
         }
@@ -289,6 +291,20 @@ fun ProfessorClassDetailsScreen(
                 viewModel.deleteClass(id)
             },
             onDismiss = { confirmDeleteClass = null },
+        )
+    }
+
+    confirmReleaseDevice?.let { id ->
+        val name = students.find { it.id == id }?.let { it.displayName ?: it.name } ?: "o aluno"
+        ConfirmDialog(
+            title = "Liberar troca de celular?",
+            text = "Cada conta de aluno só entra em um celular. $name poderá entrar em outro; o celular atual sai da conta.",
+            confirmLabel = "Liberar",
+            onConfirm = {
+                confirmReleaseDevice = null
+                viewModel.releaseStudentDevice(id)
+            },
+            onDismiss = { confirmReleaseDevice = null },
         )
     }
 
@@ -461,6 +477,7 @@ private fun StudentsTab(
     onRotateCode: () -> Unit,
     onAddByEmail: () -> Unit,
     onRemove: (User) -> Unit,
+    onReleaseDevice: (User) -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(Spacing.l),
@@ -537,6 +554,9 @@ private fun StudentsTab(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                IconButton(onClick = { onReleaseDevice(student) }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Liberar troca de celular", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = { onRemove(student) }) {
                     Icon(Icons.Default.Delete, contentDescription = "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant)

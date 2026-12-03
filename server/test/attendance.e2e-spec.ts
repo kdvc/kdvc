@@ -20,7 +20,6 @@ describe('ClassesController (e2e) - Attendance & Performance', () => {
   let classSession: any;
   let authService: AuthService;
   let teacherToken: string;
-  let studentToken: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -55,15 +54,16 @@ describe('ClassesController (e2e) - Attendance & Performance', () => {
       email: `student1_att_${Date.now()}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     student1 = student1Result.user;
-    studentToken = student1Result.access_token;
 
     const student2Result = await authService.register({
       name: 'Student Two',
       email: `student2_att_${Date.now()}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     student2 = student2Result.user;
 
@@ -137,6 +137,7 @@ describe('ClassesController (e2e) - Attendance & Performance', () => {
       email: `student3_not_${Date.now()}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     const student3 = student3Result.user;
 
@@ -232,6 +233,7 @@ describe('ClassesController (e2e) - Attendance roster access', () => {
       email: `student_roster_${Date.now()}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     studentToken = studentResult.access_token;
 
@@ -240,6 +242,7 @@ describe('ClassesController (e2e) - Attendance roster access', () => {
       email: `student_out_${Date.now()}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     outsiderToken = outsiderResult.access_token;
 
@@ -376,6 +379,7 @@ describe('Attendance (e2e) - BLE beacon session', () => {
       email: `student_beacon_${stamp}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     studentToken = student.access_token;
     const outsider = await authService.register({
@@ -383,6 +387,7 @@ describe('Attendance (e2e) - BLE beacon session', () => {
       email: `outsider_beacon_${stamp}@ccc.ufcg.edu.br`,
       password: 'password',
       role: Role.STUDENT,
+      deviceId: `device-${Math.random()}`,
     });
     outsiderToken = outsider.access_token;
 

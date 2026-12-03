@@ -89,6 +89,12 @@ interface ApiService {
         @Path("studentId") studentId: String,
     )
 
+    @DELETE("courses/{id}/students/{studentId}/device")
+    suspend fun releaseStudentDevice(
+        @Path("id") id: String,
+        @Path("studentId") studentId: String,
+    )
+
     @GET("courses/{id}/classes")
     suspend fun getCourseClasses(@Path("id") id: String): List<ClassDto>
 

@@ -1,5 +1,8 @@
 package com.kdvc.mobile.data.repository
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.provider.Settings
 import com.kdvc.mobile.data.preferences.TokenManager
 import com.kdvc.mobile.data.remote.ApiClient
 import com.kdvc.mobile.data.remote.ApiException
@@ -9,6 +12,7 @@ import com.kdvc.mobile.data.remote.dto.RefreshRequest
 import com.kdvc.mobile.data.remote.dto.UpdateUserRequest
 import com.kdvc.mobile.data.remote.dto.toDomain
 import com.kdvc.mobile.domain.model.User
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -16,6 +20,7 @@ import javax.inject.Singleton
 
 @Singleton
 class AuthRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val apiClient: ApiClient,
     private val tokenManager: TokenManager,
     private val courseRepository: CourseRepository,
@@ -26,13 +31,18 @@ class AuthRepository @Inject constructor(
 
     suspend fun loginWithGoogleIdToken(idToken: String): User = apiCall {
         val response = apiClient.api.googleLogin(
-            body = GoogleLoginRequest(idToken = idToken),
+            body = GoogleLoginRequest(idToken = idToken, deviceId = deviceId()),
             bearer = "Bearer $idToken",
         )
         val user = response.user.toDomain()
         tokenManager.saveSession(user, response.accessToken, response.refreshToken)
         user
     }
+
+    // Stable per app signing key + phone; changes only on factory reset.
+    @SuppressLint("HardwareIds")
+    private fun deviceId(): String =
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
 
     suspend fun restoreSession(): User? {
         tokenManager.loadIntoMemory()

@@ -27,7 +27,8 @@ const USER_PUBLIC_SELECT = {
 function generateJoinCode(): string {
   let code = '';
   for (let i = 0; i < 7; i++) {
-    code += JOIN_CODE_ALPHABET[Math.floor(Math.random() * JOIN_CODE_ALPHABET.length)];
+    code +=
+      JOIN_CODE_ALPHABET[Math.floor(Math.random() * JOIN_CODE_ALPHABET.length)];
   }
   return code;
 }
@@ -279,6 +280,27 @@ export class CoursesService {
     });
   }
 
+  /** Lets an enrolled student sign in from a new phone (lost, swapped, reset). */
+  async releaseStudentDevice(
+    courseId: string,
+    studentId: string,
+    teacherId: string,
+  ) {
+    const course = await this.findById(courseId);
+    if (course.teacherId !== teacherId) {
+      throw new ForbiddenException(
+        'You can only manage students of your own courses',
+      );
+    }
+    const enrollment = await this.prisma.studentCourse.findUnique({
+      where: { studentId_courseId: { studentId, courseId } },
+    });
+    if (!enrollment) {
+      throw new NotFoundException('Student is not enrolled in this course');
+    }
+    await this.usersService.releaseDevice(studentId);
+  }
+
   async removeStudent(courseId: string, studentId: string, teacherId: string) {
     // Verify course exists
     const course = await this.findById(courseId);
@@ -517,7 +539,9 @@ export class CoursesService {
     }
 
     if (course.teacherId !== teacherId) {
-      throw new ForbiddenException('You can only rotate the code of your own courses');
+      throw new ForbiddenException(
+        'You can only rotate the code of your own courses',
+      );
     }
 
     const joinCode = await this.uniqueJoinCode();

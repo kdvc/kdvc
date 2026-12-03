@@ -48,6 +48,22 @@ interface LocalTokenPayload extends jwt.JwtPayload {
   sub: string;
   email: string;
   role: Role;
+  deviceId?: string;
+}
+
+/** A student's token must come from the one phone their account is bound to. */
+export function assertBoundDevice(
+  user: { role: Role; deviceId?: string | null },
+  tokenDeviceId?: string,
+) {
+  if (
+    user.role === Role.STUDENT &&
+    (!user.deviceId || tokenDeviceId !== user.deviceId)
+  ) {
+    throw new UnauthorizedException(
+      'Session is not from the phone bound to this account',
+    );
+  }
 }
 
 export async function verifyGoogleToken(
@@ -119,6 +135,7 @@ export class AuthGuard implements CanActivate {
 
     const issuer = (unverified.payload as jwt.JwtPayload).iss;
     let email: string;
+    let tokenDeviceId: string | undefined;
 
     if (GOOGLE_ISSUERS.includes(issuer ?? '')) {
       // Google token — verify with JWKS
@@ -131,6 +148,7 @@ export class AuthGuard implements CanActivate {
       // Local token — verify with secret key
       const payload = verifyLocalToken(token);
       email = payload.email;
+      tokenDeviceId = payload.deviceId;
     } else {
       throw new UnauthorizedException(`Unknown token issuer: ${issuer}`);
     }
@@ -140,6 +158,7 @@ export class AuthGuard implements CanActivate {
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
+    assertBoundDevice(user, tokenDeviceId);
 
     // 4. Check role if required
     const requiredRole = this.reflector.getAllAndOverride<Role>(ROLES_KEY, [

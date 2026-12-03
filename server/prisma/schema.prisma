@@ -21,6 +21,8 @@ model User {
   enrollmentId   String?
   displayName    String?
   profilePicture String? @db.Text
+  // Students only: the one phone the account may sign in from (null = not bound yet)
+  deviceId       String? @unique
 
   // Relations
   coursesTeached   Course[]          @relation("TeacherCourses")
