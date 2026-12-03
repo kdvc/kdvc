@@ -6,7 +6,9 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
+import { MAX_PICTURE_CHARS } from './users.dto';
 
 export enum DayOfWeek {
   SUNDAY = 0,
@@ -67,6 +69,7 @@ export class UpdateCourseDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(MAX_PICTURE_CHARS)
   picture?: string;
 }
 

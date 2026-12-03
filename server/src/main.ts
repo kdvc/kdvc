@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { NestFactory } from '@nestjs/core';
+import { NestApplication, NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -10,8 +10,10 @@ import cookieParser from 'cookie-parser';
 const PORT = process.env.PORT ?? 8000;
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestApplication>(AppModule);
 
+  app.enableCors({ origin: true, credentials: true });
+  app.useBodyParser('json', { limit: '2mb' });
   app.use(cookieParser());
   app.useGlobalFilters(new PrismaExceptionFilter());
 

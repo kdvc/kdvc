@@ -21,7 +21,9 @@ describe('CoursesController (e2e) - Batch Add Students', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ transform: true, whitelist: true }),
+    );
     app.useGlobalFilters(new PrismaExceptionFilter());
 
     prisma = app.get<PrismaService>(PrismaService);
@@ -80,13 +82,14 @@ describe('CoursesController (e2e) - Batch Add Students', () => {
       .post(`/courses/${course.id}/students/batch`)
       .set('Authorization', `Bearer ${teacherToken}`)
       .send({
-        emails: [student1.email, student2.email],
+        emails: [student1.email, student2.email, 'someone@gmail.com'],
       })
       .expect(201);
 
     expect(response.body).toEqual({
       message: '2 students added successfully',
       added: expect.arrayContaining([student1.email, student2.email]),
+      skipped: ['someone@gmail.com'],
     });
 
     // 5. Verify Enrollments in DB
@@ -113,6 +116,7 @@ describe('CoursesController (e2e) - Batch Add Students', () => {
     expect(response2.body).toEqual({
       message: 'All users are already enrolled',
       added: [],
+      skipped: [],
     });
   });
 

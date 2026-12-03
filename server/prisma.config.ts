@@ -8,6 +8,8 @@ export default {
     path: 'prisma/migrations',
   },
   datasource: {
-    url: 'postgresql://kdvc:kdvc@localhost:5432/kdvc',
+    url:
+      process.env.DATABASE_URL ??
+      'postgresql://kdvc:kdvc@localhost:5432/kdvc',
   },
 };

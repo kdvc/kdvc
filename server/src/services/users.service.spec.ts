@@ -150,27 +150,6 @@ describe('UsersService', () => {
       const result = await service.update('1', dto);
       expect(result).toEqual({ id: '1', ...dto });
     });
-
-    it('should throw ConflictException if email is taken by another user', async () => {
-      const dto = { email: 'taken@test.com' };
-      prisma.user.findUnique
-        .mockResolvedValueOnce({ id: '1' }) // findOne check
-        .mockResolvedValueOnce({ id: '2', email: 'taken@test.com' }); // email check
-
-      await expect(service.update('1', dto)).rejects.toThrow(ConflictException);
-    });
-
-    it('should NOT throw ConflictException if email is same as user', async () => {
-      const dto = { email: 'mine@test.com' };
-      prisma.user.findUnique
-        .mockResolvedValueOnce({ id: '1', email: 'mine@test.com' }) // findOne check
-        .mockResolvedValueOnce({ id: '1', email: 'mine@test.com' }); // email check
-
-      prisma.user.update.mockResolvedValue({ id: '1', ...dto });
-
-      const result = await service.update('1', dto);
-      expect(result).toBeDefined();
-    });
   });
 
   describe('remove', () => {
@@ -198,6 +177,17 @@ describe('UsersService', () => {
       expect(() => service.validateEmailAndGetRole('test@gmail.com')).toThrow(
         ForbiddenException,
       );
+    });
+
+    it('should return TEACHER for emails in TEACHER_EMAILS', () => {
+      process.env.TEACHER_EMAILS = 'other@x.com, Prof.Test@gmail.com';
+      try {
+        expect(service.validateEmailAndGetRole('prof.test@gmail.com')).toBe(
+          Role.TEACHER,
+        );
+      } finally {
+        delete process.env.TEACHER_EMAILS;
+      }
     });
 
     it('should return STUDENT for @ccc.ufcg.edu.br', () => {

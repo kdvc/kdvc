@@ -1,7 +1,6 @@
 import {
   Controller,
   Get,
-  Post,
   Body,
   Patch,
   Param,
@@ -17,7 +16,7 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { UsersService } from '../services/users.service';
-import { CreateUserDto, UpdateUserDto } from '../dto/users.dto';
+import { UpdateUserDto } from '../dto/users.dto';
 import { Authenticated } from '../auth/authenticated.decorator';
 import { Request } from 'express';
 
@@ -25,31 +24,6 @@ import { Request } from 'express';
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
-
-  @Post()
-  @ApiOperation({ summary: 'Create a new user (teacher or student)' })
-  @ApiBody({
-    description: 'User data',
-    schema: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', example: 'John Doe' },
-        email: { type: 'string', example: 'john@example.com' },
-        password: { type: 'string', example: 'password123' },
-        role: {
-          type: 'string',
-          enum: ['TEACHER', 'STUDENT'],
-          example: 'STUDENT',
-        },
-      },
-      required: ['name', 'email', 'password', 'role'],
-    },
-  })
-  @ApiResponse({ status: 201, description: 'User created successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid input data' })
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
-  }
 
   @Get(':id')
   @Authenticated()
@@ -79,12 +53,8 @@ export class UsersController {
       type: 'object',
       properties: {
         name: { type: 'string', example: 'John Doe' },
-        email: { type: 'string', example: 'john@example.com' },
-        role: {
-          type: 'string',
-          enum: ['TEACHER', 'STUDENT'],
-          example: 'STUDENT',
-        },
+        displayName: { type: 'string', example: 'John' },
+        enrollmentId: { type: 'string', example: '123110628' },
       },
     },
   })

@@ -1,20 +1,59 @@
 services:
-  kdvc-db:
+  db:
     image: postgres:17
-    container_name: kdvc-db
-    ports:
-      - 5432:5432
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: kdvc
-      POSTGRES_PASSWORD: kdvc
-      POSTGRES_DB: kdvc
+      POSTGRES_USER: ${DB_USER:-kdvc}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-kdvc}
+      POSTGRES_DB: ${DB_NAME:-kdvc}
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - kdvc_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-kdvc} -d ${DB_NAME:-kdvc}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
-      - network
+      - kdvc
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-kdvc}:${DB_PASSWORD:-kdvc}@db:5432/${DB_NAME:-kdvc}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - kdvc
+
+  app:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    ports:
+      - '${APP_PORT:-8000}:8000'
+    env_file: .env
+    environment:
+      PORT: 8000
+      NODE_ENV: production
+      DB_HOST: db
+      DB_PORT: 5432
+      DATABASE_URL: postgresql://${DB_USER:-kdvc}:${DB_PASSWORD:-kdvc}@db:5432/${DB_NAME:-kdvc}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - kdvc
 
 volumes:
-  pg_data:
+  kdvc_pg_data:
 
 networks:
-  network:
+  kdvc:

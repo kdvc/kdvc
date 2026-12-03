@@ -6,7 +6,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { UsersService } from '../services/users.service';
-import { verifyGoogleToken } from './guards/auth.guard';
+import { assertBoundDevice, verifyGoogleToken } from './guards/auth.guard';
 import { Role } from '../../prisma/generated/prisma/client';
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -14,7 +14,7 @@ const LOCAL_ISSUER = 'kdvc';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(private readonly usersService: UsersService) {}
 
   async validateGoogleUser(details: { email: string; name: string }) {
     const user = await this.usersService.findByEmail(details.email);
@@ -87,15 +87,16 @@ export class AuthService {
    * Mobile login: receives a Google id_token directly, validates it,
    * and returns internal access_token + refresh_token.
    */
-  async loginWithGoogleIdToken(idToken: string) {
+  async loginWithGoogleIdToken(idToken: string, deviceId?: string) {
     const { user, created } =
       await this.validateAndFindUserFromIdToken(idToken);
+    await this.usersService.bindDevice(user, deviceId);
 
-    const access_token = this.signLocalToken(user);
-    const refresh_token = this.signRefreshToken(user);
+    const access_token = this.signLocalToken(user, deviceId);
+    const refresh_token = this.signRefreshToken(user, deviceId);
 
     return {
-      user: { ...user, password: undefined },
+      user: { ...user, password: undefined, deviceId: undefined },
       created,
       access_token,
       refresh_token,
@@ -111,11 +112,11 @@ export class AuthService {
       throw new Error('JWT_SECRET_KEY is not configured');
     }
 
-    let payload: { sub: string; type: string };
+    let payload: { sub: string; type: string; deviceId?: string };
     try {
       payload = jwt.verify(refreshToken, secret, {
         issuer: LOCAL_ISSUER,
-      }) as { sub: string; type: string };
+      }) as { sub: string; type: string; deviceId?: string };
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -124,20 +125,30 @@ export class AuthService {
       throw new UnauthorizedException('Token is not a refresh token');
     }
 
-    const user = await this.usersService.findOne(payload.sub);
+    let user;
+    try {
+      user = await this.usersService.findByIdForAuth(payload.sub);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
+    assertBoundDevice(user, payload.deviceId);
 
-    const access_token = this.signLocalToken(user);
+    const access_token = this.signLocalToken(user, payload.deviceId);
     return { access_token };
   }
 
-  async register(data: {
+  async register({
+    deviceId,
+    ...data
+  }: {
     name: string;
     email: string;
     password: string;
     role: Role;
+    deviceId?: string;
   }) {
     const existing = await this.usersService.findByEmail(data.email);
     if (existing) {
@@ -145,12 +156,13 @@ export class AuthService {
     }
 
     const user = await this.usersService.create(data);
+    await this.usersService.bindDevice(user, deviceId);
 
-    const token = this.signLocalToken(user);
+    const token = this.signLocalToken(user, deviceId);
     return { user: { ...user, password: undefined }, access_token: token };
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, deviceId?: string) {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
@@ -161,30 +173,38 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const token = this.signLocalToken(user);
-    return { user: { ...user, password: undefined }, access_token: token };
+    await this.usersService.bindDevice(user, deviceId);
+
+    const token = this.signLocalToken(user, deviceId);
+    return {
+      user: { ...user, password: undefined, deviceId: undefined },
+      access_token: token,
+    };
   }
 
-  private signLocalToken(user: { id: string; email: string; role: Role }) {
+  private signLocalToken(
+    user: { id: string; email: string; role: Role },
+    deviceId?: string,
+  ) {
     const secret = process.env.JWT_SECRET_KEY;
     if (!secret) {
       throw new Error('JWT_SECRET_KEY is not configured');
     }
 
     return jwt.sign(
-      { sub: user.id, email: user.email, role: user.role },
+      { sub: user.id, email: user.email, role: user.role, deviceId },
       secret,
       { issuer: LOCAL_ISSUER, expiresIn: '7d' },
     );
   }
 
-  private signRefreshToken(user: { id: string }) {
+  private signRefreshToken(user: { id: string }, deviceId?: string) {
     const secret = process.env.JWT_SECRET_KEY;
     if (!secret) {
       throw new Error('JWT_SECRET_KEY is not configured');
     }
 
-    return jwt.sign({ sub: user.id, type: 'refresh' }, secret, {
+    return jwt.sign({ sub: user.id, type: 'refresh', deviceId }, secret, {
       issuer: LOCAL_ISSUER,
       expiresIn: '30d',
     });

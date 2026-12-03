@@ -12,10 +12,13 @@ const mockUsersService = {
   createFromGoogle: jest.fn(),
   create: jest.fn(),
   findOne: jest.fn(),
+  findByIdForAuth: jest.fn(),
+  bindDevice: jest.fn(),
 };
 
 // Mock guards/auth.guard
 jest.mock('./guards/auth.guard', () => ({
+  ...jest.requireActual('./guards/auth.guard'),
   verifyGoogleToken: jest.fn(),
 }));
 import { verifyGoogleToken } from './guards/auth.guard';
@@ -221,11 +224,30 @@ describe('AuthService', () => {
   describe('refreshAccessToken', () => {
     it('should return new access token', async () => {
       (jwt.verify as jest.Mock).mockReturnValue({ sub: 'u1', type: 'refresh' });
-      usersService.findOne.mockResolvedValue({ id: 'u1' });
+      usersService.findByIdForAuth.mockResolvedValue({
+        id: 'u1',
+        role: Role.TEACHER,
+      });
       (jwt.sign as jest.Mock).mockReturnValue('new-token');
 
       const result = await service.refreshAccessToken('refresh-token');
       expect(result.access_token).toBe('new-token');
+    });
+
+    it("should refuse a student's refresh token from another phone", async () => {
+      (jwt.verify as jest.Mock).mockReturnValue({
+        sub: 'u1',
+        type: 'refresh',
+        deviceId: 'd2',
+      });
+      usersService.findByIdForAuth.mockResolvedValue({
+        id: 'u1',
+        role: Role.STUDENT,
+        deviceId: 'd1',
+      });
+      await expect(service.refreshAccessToken('t')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('should throw Unauthorized if verify fails', async () => {

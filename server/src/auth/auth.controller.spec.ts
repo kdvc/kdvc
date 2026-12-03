@@ -39,7 +39,7 @@ describe('AuthController', () => {
     it('should call service.login', async () => {
       const dto = { email: 'e', password: 'p' };
       await controller.login(dto);
-      expect(service.login).toHaveBeenCalledWith('e', 'p');
+      expect(service.login).toHaveBeenCalledWith('e', 'p', undefined);
     });
   });
 
@@ -134,7 +134,10 @@ describe('AuthController', () => {
         req as unknown as Request,
         {} as unknown as { idToken?: string },
       );
-      expect(service.loginWithGoogleIdToken).toHaveBeenCalledWith('token');
+      expect(service.loginWithGoogleIdToken).toHaveBeenCalledWith(
+        'token',
+        undefined,
+      );
     });
 
     it('should ignore Authorization header if not Bearer', async () => {
@@ -144,7 +147,10 @@ describe('AuthController', () => {
         req as unknown as Request,
         body as unknown as { idToken?: string },
       );
-      expect(service.loginWithGoogleIdToken).toHaveBeenCalledWith('bodyToken');
+      expect(service.loginWithGoogleIdToken).toHaveBeenCalledWith(
+        'bodyToken',
+        undefined,
+      );
     });
 
     it('should login with body idToken if header missing', async () => {
@@ -154,7 +160,10 @@ describe('AuthController', () => {
         req as unknown as Request,
         body as unknown as { idToken?: string },
       );
-      expect(service.loginWithGoogleIdToken).toHaveBeenCalledWith('token');
+      expect(service.loginWithGoogleIdToken).toHaveBeenCalledWith(
+        'token',
+        undefined,
+      );
     });
 
     it('should throw UnauthorizedException if no valid token provided', async () => {

@@ -90,16 +90,59 @@ describe('AuthGuard', () => {
         sub: 'u1',
         email: 'e@e.com',
         role: Role.STUDENT,
+        deviceId: 'd1',
       });
 
       usersService.findByEmail.mockResolvedValue({
         id: 'u1',
         role: Role.STUDENT,
+        deviceId: 'd1',
       });
       reflector.getAllAndOverride.mockReturnValue(undefined); // No role required
 
       const result = await guard.canActivate(context);
       expect(result).toBe(true);
+    });
+
+    it("should reject a student's token from another phone", async () => {
+      const context = createMockContext({ authorization: 'Bearer t' });
+      (jwt.decode as jest.Mock).mockReturnValue({ payload: { iss: 'kdvc' } });
+      (jwt.verify as jest.Mock).mockReturnValue({
+        sub: 'u1',
+        email: 'e@e.com',
+        role: Role.STUDENT,
+        deviceId: 'd2',
+      });
+      usersService.findByEmail.mockResolvedValue({
+        id: 'u1',
+        role: Role.STUDENT,
+        deviceId: 'd1',
+      });
+
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('should reject a raw Google token for a student (no phone in it)', async () => {
+      const context = createMockContext({ authorization: 'Bearer g' });
+      (jwt.decode as jest.Mock).mockReturnValue({
+        header: { kid: 'kid' },
+        payload: { iss: 'https://accounts.google.com' },
+      });
+      (jwt.verify as jest.Mock).mockReturnValue({
+        email: 'g@g.com',
+        email_verified: true,
+      });
+      usersService.findByEmail.mockResolvedValue({
+        id: 'u1',
+        role: Role.STUDENT,
+        deviceId: 'd1',
+      });
+
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('should verify Google token and return true', async () => {
@@ -120,7 +163,7 @@ describe('AuthGuard', () => {
 
       usersService.findByEmail.mockResolvedValue({
         id: 'u1',
-        role: Role.STUDENT,
+        role: Role.TEACHER,
       });
       reflector.getAllAndOverride.mockReturnValue(undefined);
 
@@ -200,11 +243,13 @@ describe('AuthGuard', () => {
         sub: 'u1',
         email: 'e',
         role: Role.STUDENT,
+        deviceId: 'd1',
       });
 
       usersService.findByEmail.mockResolvedValue({
         id: 'u1',
         role: Role.STUDENT,
+        deviceId: 'd1',
       });
       reflector.getAllAndOverride.mockReturnValue(undefined);
 
@@ -221,11 +266,13 @@ describe('AuthGuard', () => {
         sub: 'u1',
         email: 'e@e.com',
         role: Role.STUDENT,
+        deviceId: 'd1',
       });
 
       usersService.findByEmail.mockResolvedValue({
         id: 'u1',
         role: Role.STUDENT,
+        deviceId: 'd1',
       });
       reflector.getAllAndOverride.mockReturnValue(Role.TEACHER); // Require TEACHER
 

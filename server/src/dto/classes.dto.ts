@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
 } from 'class-validator';
 
 export class CreateClassDto {
@@ -37,4 +38,14 @@ export class RegisterAttendanceDto {
   @IsUUID()
   @IsOptional()
   studentId?: string;
+
+  /** Current BLE token (12 hex chars). Required for students. */
+  @Matches(/^[0-9a-fA-F]{12}$/)
+  @IsOptional()
+  token?: string;
+}
+
+export class RegisterByCodeDto {
+  @Matches(/^\d{6}$/)
+  code: string;
 }
